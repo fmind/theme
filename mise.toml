@@ -1,7 +1,7 @@
 # :schema https://mise.jdx.dev/schema/mise.json
 # Docs: https://mise.jdx.dev/configuration.html
 
-# Fail early on a mise older than the one CI pins (keep equal to `.github/actions/setup-mise/action.yml` `version:`).
+# Fail early on a mise older than the one CI pins (keep compatible with fmind/.github setup-mise).
 min_version = "2026.11.12"
 
 # Verify the signatures that mise.lock records (cosign, GitHub attestations), as CI does by
@@ -115,6 +115,7 @@ run = ["mise tasks validate", "lefthook validate"]
 description = "Type-check Python sources (ty)"
 run = [
   "uv run --locked ty check checks screenshots/capture.py",
+  "uv sync --locked --quiet --script artworks/generate.py",
   'uv run --locked ty check --python "$(uv python find --script artworks/generate.py)" artworks/generate.py',
 ]
 

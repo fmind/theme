@@ -246,9 +246,15 @@ class DocumentationTests(unittest.TestCase):
         python_version = (ROOT / ".python-version").read_text(encoding="utf-8").strip()
         self.assertEqual(python_version, mise_config["tools"]["python"])
 
-        setup_mise = yaml.safe_load((ROOT / ".github/actions/setup-mise/action.yml").read_text(encoding="utf-8"))
-        action_version = str(setup_mise["runs"]["steps"][0]["with"]["version"])
-        self.assertEqual(action_version, mise_config["min_version"])
+        setup_pins = {
+            match.group(1)
+            for wf in sorted((ROOT / ".github/workflows").glob("*.yml"))
+            for match in re.finditer(
+                r"uses:\s+fmind/\.github/actions/setup-mise@([0-9a-f]{40})\b",
+                wf.read_text(encoding="utf-8"),
+            )
+        }
+        self.assertEqual(len(setup_pins), 1, "workflows must pin fmind/.github/actions/setup-mise to one SHA")
 
     def test_all_themes_and_palette_are_documented(self) -> None:
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
