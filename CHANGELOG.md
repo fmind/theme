@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- [Typst](themes/typst/): support dynamic `palette-state` and `palette:` overrides in `themes/typst/fmind.typ` and document them in `themes/typst/README.md`.
+
+### Fixed
+
+- [Typst](themes/typst/): defer `palette-state.update` until after `set page(...)` (only when `palette != none`), fail loudly on unknown string palette tokens in `_resolve-color`, and resolve token names in `fmind-diagram(fill: ...)`.
+- Screenshot capture (`screenshots/capture.py`, `screenshots/editor.lua`): restore the `bat`, `fish`, and `zellij` theme source paths broken in `v11.0.0`, suppress Zellij 0.46's first-run setup modal and focus the editor pane explicitly, set `vim.opt.background = "light"`, isolate pinned tool binaries in a private `bin/` directory, copy matching font faces fail-closed, preserve wrapper symlinks on `VHS_CHROME_PATH`, and add standard `argparse` CLI handling.
+- Design lint (`checks/design.py`): parse and format `design.md lint` JSON findings cleanly on error exit code `1` alongside stale-export checks.
+
+### Maintenance
+
+- Align repository tooling, hooks, and CI with `fmind/dot`: move `locked = true` to `[tool_config]` across root/subdir `mise.toml` files, bump `min_version` and workflow `mise` pin to `2026.12.3`, add `check:leaks:staged`, `clean`, and multi-lock `mise lock --check` in `check:tasks`, keep `check:types` strictly offline, enforce `UV_MALWARE_CHECK=1` on artwork script runs, switch `lefthook.yml` to fast staged `pre-commit` safety checks plus full `check` + `test` on `pre-push`, adopt reusable `fmind/.github/.github/workflows/mise-security.yml` and least-privilege `permissions: {}` / `UV_LOCKED: "1"`, harden `pyproject.toml` (`no-build`, `force-exclude`, `ty` rules, Ruff checks), sync `.agents/skills/` screenshot-trigger references, and expand `checks/test_repository.py` (`.py` theme syntax, SVG/manifest input checks, `capture.py` and `design.py` coverage).
+
 ## 11.0.1 - 2026-11-22
 
 ### Fixed

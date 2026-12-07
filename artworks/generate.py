@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --quiet --script
+#!/usr/bin/env -S UV_MALWARE_CHECK=1 uv run --locked --preview-features malware-check --quiet --script
 # /// script
 # requires-python = ">=3.14"
 # dependencies = ["fonttools>=4.60", "uharfbuzz>=0.51"]
@@ -16,7 +16,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
-from typing import TYPE_CHECKING, Protocol, TypedDict, cast
+from typing import TYPE_CHECKING, Any, Protocol, TypedDict
 from xml.sax.saxutils import escape
 
 if TYPE_CHECKING:
@@ -24,7 +24,6 @@ if TYPE_CHECKING:
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTWORK = ROOT / "artworks"
-PREVIEWS = ARTWORK / "previews"
 
 BLUE = "#174ea6"
 INK = "#353b4e"
@@ -96,6 +95,7 @@ class ExportRecord(TypedDict):
 
 def atomic_copy(source: Path, target: Path) -> None:
     """Replace target atomically via a same-directory temporary file."""
+    target.parent.mkdir(parents=True, exist_ok=True)
     mode = target.stat().st_mode & 0o777 if target.exists() else 0o644
     with NamedTemporaryFile(dir=target.parent, prefix=f".{target.name}.", delete=False) as temp:
         temp_path = Path(temp.name)
@@ -170,7 +170,9 @@ def composition() -> str:
     import uharfbuzz
     from fontTools.ttLib import TTFont
 
-    hb = cast("_HarfBuzz", uharfbuzz)
+    # uharfbuzz ships Cython binaries without .pyi stubs; narrow via _HarfBuzz at the boundary.
+    raw_hb: Any = uharfbuzz
+    hb: _HarfBuzz = raw_hb
     font_path = ARTWORK / "GoogleSans-Bold.ttf"
     shaping_font = hb.Font(hb.Face(font_path.read_bytes()))
     logo = base64.b64encode((ARTWORK / "logo.png").read_bytes()).decode()
@@ -209,7 +211,6 @@ def render(source: Path, target: Path) -> None:
 
 def generate() -> None:
     """Generate all 10 SVG sources, export exact PNGs, and create validation previews."""
-    PREVIEWS.mkdir(parents=True, exist_ok=True)
     art = composition()
 
     with TemporaryDirectory(prefix="fmind-artwork-") as directory:

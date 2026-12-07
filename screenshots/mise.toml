@@ -6,6 +6,9 @@
 [settings]
 lockfile_platforms = ["linux-arm64", "linux-x64"]
 
+[tool_config]
+locked = true
+
 [tools]
 bat = "0.26.1"
 ffmpeg = "9.0.2"

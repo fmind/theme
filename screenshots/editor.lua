@@ -8,6 +8,7 @@ vim.opt.showmode = false
 vim.opt.swapfile = false
 vim.opt.shortmess:append("I")
 vim.g.markdown_fenced_languages = { "python", "yaml" }
+vim.opt.background = "light"
 vim.cmd("syntax enable")
 vim.cmd("colorscheme fmind")
 vim.opt.conceallevel = 2

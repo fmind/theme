@@ -18,9 +18,9 @@ EXPORTS: tuple[tuple[tuple[str, ...], Path], ...] = (
 )
 
 
-def run_design_md(*args: str, timeout: int = 30) -> str:
+def _invoke_design_md(*args: str, timeout: int = 30) -> subprocess.CompletedProcess[str]:
     """Run design.md with bounded timeout, closed stdin, and UTF-8 decoding."""
-    result = subprocess.run(
+    return subprocess.run(
         ["design.md", *args],
         cwd=ROOT,
         capture_output=True,
@@ -30,10 +30,38 @@ def run_design_md(*args: str, timeout: int = 30) -> str:
         timeout=timeout,
         check=False,
     )
+
+
+def _format_failure(args: Sequence[str], result: subprocess.CompletedProcess[str]) -> RuntimeError:
+    detail = "\n".join(part for part in (result.stderr.strip(), result.stdout.strip()) if part)
+    return RuntimeError(f"design.md {' '.join(args)} failed (exit {result.returncode}): {detail}")
+
+
+def run_design_md(*args: str, timeout: int = 30) -> str:
+    """Run design.md, raising RuntimeError on any non-zero exit."""
+    result = _invoke_design_md(*args, timeout=timeout)
     if result.returncode != 0:
-        detail = "\n".join(part for part in (result.stderr.strip(), result.stdout.strip()) if part)
-        raise RuntimeError(f"design.md {' '.join(args)} failed (exit {result.returncode}): {detail}")
+        raise _format_failure(args, result)
     return result.stdout
+
+
+def lint_design_md(timeout: int = 30) -> list[dict[str, str]]:
+    """Run `design.md lint` and return non-info findings, failing closed on unexpected errors."""
+    args = ("lint", str(DESIGN))
+    result = _invoke_design_md(*args, timeout=timeout)
+    if result.returncode not in (0, 1):
+        raise _format_failure(args, result)
+    try:
+        payload = json.loads(result.stdout)
+        raw_findings = payload["findings"]
+        if not isinstance(raw_findings, list):
+            raise TypeError("findings must be a list")
+        findings = [f for f in raw_findings if f["severity"] != "info"]
+    except (json.JSONDecodeError, KeyError, TypeError) as error:
+        raise _format_failure(args, result) from error
+    if result.returncode != 0 and not findings:
+        raise _format_failure(args, result)
+    return findings
 
 
 def atomic_write(target: Path, content: str) -> None:
@@ -72,7 +100,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             atomic_write(target, content)
         return 0
 
-    findings = [f for f in json.loads(run_design_md("lint", str(DESIGN)))["findings"] if f["severity"] != "info"]
+    findings = lint_design_md()
     for finding in findings:
         print(f"DESIGN.md {finding['severity']} [{finding['rule']}]: {finding['message']}", file=sys.stderr)
 
