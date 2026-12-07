@@ -1,18 +1,21 @@
 # :schema https://mise.jdx.dev/schema/mise.json
 # Docs: https://mise.jdx.dev/configuration.html
 
-# Fail early on a mise older than the one CI pins (keep compatible with fmind/.github setup-mise).
-min_version = "2026.11.12"
+# Fail early on a mise older than the one CI pins (keep equal to the workflow `version:` / `mise-version:`).
+min_version = "2026.12.3"
 
 # Verify the signatures that mise.lock records (cosign, GitHub attestations), as CI does by
 # default; this overrides a global opt-out so a full `mise lock` works on every machine.
 [settings]
 aqua.cosign = true
 github_attestations = true
-locked = true
 lockfile = true
 lockfile_platforms = ["linux-arm64", "linux-x64", "macos-arm64"]
 minimum_release_age = "0d"
+
+[tool_config]
+# Enforce locked installs locally and in CI (overrides global locked_scopes = ["global"]).
+locked = true
 
 [settings.task]
 run_auto_install = false
@@ -42,7 +45,8 @@ run = ["mise run check", "mise run test"]
 [tasks.artwork]
 description = "Regenerate branding SVGs, PNGs, previews and manifest from bundled assets"
 dir = "{{config_root}}/artworks"
-run = "mise exec -- uv run --locked --script generate.py"
+env.UV_MALWARE_CHECK = "1"
+run = "mise exec -- uv run --locked --preview-features malware-check --script generate.py"
 
 [tasks.check]
 alias = "c"
@@ -93,6 +97,10 @@ description = "Scan working-tree files, including untracked files, for leaked se
 # betterleaks 1.10+ loads .betterleaks.toml only when named explicitly.
 run = "betterleaks dir . --config .betterleaks.toml --redact=100 --verbose --no-banner"
 
+[tasks."check:leaks:staged"]
+description = "Scan staged Git changes for leaked secrets"
+run = "betterleaks git --staged --config .betterleaks.toml --redact=100 --verbose --no-banner"
+
 [tasks."check:leaks:full"]
 description = "Scan the complete Git history (weekly in security.yml; needs a full clone)"
 run = "betterleaks git --config .betterleaks.toml --redact=100 --verbose --no-banner"
@@ -108,14 +116,23 @@ description = "Lint shell theme scripts (shellcheck)"
 run = "find . \\( -name .git -o -name .venv -o -name .mise \\) -prune -o -name '*.sh' -exec shellcheck --norc {} +"
 
 [tasks."check:tasks"]
-description = "Validate repository task and Git hook definitions"
-run = ["mise tasks validate", "lefthook validate"]
+description = "Validate repository task, lockfile, and Git hook definitions"
+env = { MISE_LOCKED_SCOPES = "project" }
+output = "summary"
+run = [
+  "mise tasks validate",
+  "mise lock --check",
+  "mise -C artworks lock --check",
+  "mise -C screenshots lock --check",
+  "lefthook validate",
+]
 
 [tasks."check:types"]
 description = "Type-check Python sources (ty)"
 run = [
   "uv run --locked ty check checks screenshots/capture.py",
-  "uv sync --locked --quiet --script artworks/generate.py",
+  # Keep check:local offline and avoid unscreened PyPI downloads; `mise run install` primes the script cache.
+  "uv sync --locked --offline --quiet --script artworks/generate.py",
   'uv run --locked ty check --python "$(uv python find --script artworks/generate.py)" artworks/generate.py',
 ]
 
@@ -126,6 +143,11 @@ run = [
   "uv audit --preview-features audit-command --locked --script artworks/generate.py",
 ]
 
+[tasks.clean]
+alias = "n"
+description = "Remove local tool caches"
+run = "rm -rf .ruff_cache .ty_cache"
+
 [tasks.format]
 alias = "f"
 description = "Format Python with Ruff and documentation and configuration with dprint"
@@ -133,8 +155,8 @@ depends = ["format:dprint", "format:python"]
 
 [tasks."format:dprint"]
 description = "Format documentation and configuration in dprint's scope, or only the given files"
-# mise appends Lefthook's staged files; dprint still formats only paths that dprint.json includes.
-run = "dprint fmt --allow-no-files"
+# Lefthook passes `{staged_files}` after `--`; `--` here stops leading-dash filenames from parsing as flags.
+run = "dprint fmt --allow-no-files --"
 
 # Lefthook passes staged files; mise hands variadic arguments over as one shell-quoted
 # string, which `eval "set -- ..."` splits back safely. Without files, Ruff formats the project.

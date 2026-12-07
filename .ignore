@@ -1,4 +1,4 @@
-# https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md#automatic-filtering
+# Docs: https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md#automatic-filtering
 # Search exclusions only; Git tracking is unchanged. Theme assets stay searchable for palette greps.
 *.lock
 .mise/locks/

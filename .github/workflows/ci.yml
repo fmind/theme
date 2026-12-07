@@ -6,19 +6,22 @@ on:
       - main
   pull_request:
   workflow_dispatch:
-permissions:
-  contents: read
+permissions: {}
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 defaults:
   run:
     shell: bash
+env:
+  UV_LOCKED: "1"
 jobs:
   ci:
     name: CI
     runs-on: ubuntu-26.04
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,12 +30,10 @@ jobs:
           persist-credentials: false
       - name: Install tools
         uses: fmind/.github/actions/setup-mise@14333076f41b81cbd784d076f68983ed24c1f884 # v1.1.0
-      - name: Sync validation environments
-        env:
-          UV_MALWARE_CHECK: "1"
-        run: |
-          uv sync --locked --preview-features malware-check
-          uv sync --locked --preview-features malware-check --script artworks/generate.py
+        with:
+          version: "2026.12.3"
+      - name: Install validation dependencies
+        run: mise run install
       - name: Scan pull request commits for secrets
         if: ${{ github.event_name == 'pull_request' }}
         env:

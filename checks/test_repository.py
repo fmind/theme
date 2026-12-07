@@ -1,5 +1,6 @@
 """Check release metadata, theme files, the theme index and documentation navigation."""
 
+import ast
 import functools
 import hashlib
 import io
@@ -23,6 +24,7 @@ import markdown
 import yaml
 
 from checks import design as design_check
+from screenshots import capture as screenshot_capture
 
 
 class PaletteConfig(TypedDict):
@@ -145,6 +147,8 @@ def is_json(path: Path, text: str) -> bool:
 def parse(path: Path, text: str) -> object:
     """Parse a structured file by suffix or unambiguous content; return None for other formats."""
     suffix = path.suffix.lower()
+    if suffix == ".py":
+        return ast.parse(text, filename=str(path))
     if suffix == ".toml":
         return tomllib.loads(text)
     if suffix in (".yaml", ".yml"):
@@ -246,15 +250,18 @@ class DocumentationTests(unittest.TestCase):
         python_version = (ROOT / ".python-version").read_text(encoding="utf-8").strip()
         self.assertEqual(python_version, mise_config["tools"]["python"])
 
-        setup_pins = {
-            match.group(1)
-            for wf in sorted((ROOT / ".github/workflows").glob("*.yml"))
-            for match in re.finditer(
-                r"uses:\s+fmind/\.github/actions/setup-mise@([0-9a-f]{40})\b",
-                wf.read_text(encoding="utf-8"),
-            )
-        }
-        self.assertEqual(len(setup_pins), 1, "workflows must pin fmind/.github/actions/setup-mise to one SHA")
+        fmind_pins: set[str] = set()
+        mise_versions: set[str] = set()
+        for wf in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            text = wf.read_text(encoding="utf-8")
+            fmind_pins.update(re.findall(r"uses:\s+fmind/\.github/[^\s@]+@([0-9a-f]{40})\b", text))
+            mise_versions.update(re.findall(r'(?m)^\s+(?:mise-)?version:\s*"([^"]+)"$', text))
+        self.assertEqual(len(fmind_pins), 1, "workflows must pin fmind/.github refs to one SHA")
+        self.assertEqual(
+            mise_versions,
+            {mise_config["min_version"]},
+            "workflow mise version pins must equal mise.toml min_version",
+        )
 
     def test_all_themes_and_palette_are_documented(self) -> None:
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -365,31 +372,37 @@ class SharedTests(unittest.TestCase):
             fish_color_entries("fish_color_normal 202124\nfish_color_normal 174ea6\n", script=False)
 
     def test_design_check_paths(self) -> None:
-        lint_warn = json.dumps({"findings": [{"severity": "warning", "rule": "contrast", "message": "low"}]})
-        lint_ok = json.dumps({"findings": [{"severity": "info", "rule": "summary", "message": "ok"}]})
         css_text = (ROOT / "themes/css/fmind.css").read_text(encoding="utf-8")
         tw_text = (ROOT / "themes/tailwind/fmind.css").read_text(encoding="utf-8")
 
         with (
-            mock.patch.object(design_check, "run_design_md", autospec=True, side_effect=[lint_ok, css_text, tw_text]),
+            mock.patch.object(design_check, "lint_design_md", autospec=True, return_value=[]),
+            mock.patch.object(design_check, "run_design_md", autospec=True, side_effect=[css_text, tw_text]),
             redirect_stderr(io.StringIO()) as err,
         ):
             self.assertEqual(design_check.main([]), 0)
         self.assertEqual(err.getvalue(), "")
 
         with (
-            mock.patch.object(design_check, "run_design_md", autospec=True, side_effect=[lint_warn, css_text, tw_text]),
+            mock.patch.object(
+                design_check,
+                "lint_design_md",
+                autospec=True,
+                return_value=[{"severity": "warning", "rule": "contrast", "message": "low"}],
+            ),
+            mock.patch.object(design_check, "run_design_md", autospec=True, side_effect=[css_text, tw_text]),
             redirect_stderr(io.StringIO()) as err,
         ):
             self.assertEqual(design_check.main([]), 1)
         self.assertIn("DESIGN.md warning [contrast]: low", err.getvalue())
 
         with (
+            mock.patch.object(design_check, "lint_design_md", autospec=True, return_value=[]),
             mock.patch.object(
                 design_check,
                 "run_design_md",
                 autospec=True,
-                side_effect=[lint_ok, "/* stale css */\n", tw_text],
+                side_effect=["/* stale css */\n", tw_text],
             ),
             redirect_stderr(io.StringIO()) as err,
         ):
@@ -397,11 +410,12 @@ class SharedTests(unittest.TestCase):
         self.assertIn("themes/css/fmind.css is out of date", err.getvalue())
 
         with (
+            mock.patch.object(design_check, "lint_design_md", autospec=True, return_value=[]),
             mock.patch.object(
                 design_check,
                 "run_design_md",
                 autospec=True,
-                side_effect=[lint_ok, css_text, "/* stale tailwind */\n"],
+                side_effect=[css_text, "/* stale tailwind */\n"],
             ),
             redirect_stderr(io.StringIO()) as err,
         ):
@@ -414,6 +428,54 @@ class SharedTests(unittest.TestCase):
             self.assertRaisesRegex(RuntimeError, r"failed \(exit 2\): boom"),
         ):
             design_check.run_design_md("lint")
+
+    def test_design_lint_exit_codes(self) -> None:
+        lint_ok = json.dumps({"findings": [{"severity": "info", "rule": "summary", "message": "ok"}]})
+        lint_warn = json.dumps({"findings": [{"severity": "warning", "rule": "contrast", "message": "low"}]})
+        lint_err = json.dumps({"findings": [{"severity": "error", "rule": "broken-ref", "message": "missing"}]})
+        css_text = (ROOT / "themes/css/fmind.css").read_text(encoding="utf-8")
+        tw_text = (ROOT / "themes/tailwind/fmind.css").read_text(encoding="utf-8")
+
+        # Exit 0 with info-only findings passes; warnings are surfaced.
+        ok_proc = subprocess.CompletedProcess(args=["design.md", "lint"], returncode=0, stdout=lint_ok, stderr="")
+        with mock.patch.object(design_check.subprocess, "run", autospec=True, return_value=ok_proc):
+            self.assertEqual(design_check.lint_design_md(), [])
+
+        warn_proc = subprocess.CompletedProcess(args=["design.md", "lint"], returncode=0, stdout=lint_warn, stderr="")
+        with mock.patch.object(design_check.subprocess, "run", autospec=True, return_value=warn_proc):
+            self.assertEqual(len(design_check.lint_design_md()), 1)
+
+        # Exit 1 with valid error findings formats cleanly and still runs export diffs.
+        err_proc = subprocess.CompletedProcess(args=["design.md", "lint"], returncode=1, stdout=lint_err, stderr="")
+        css_proc = subprocess.CompletedProcess(args=["design.md", "export"], returncode=0, stdout=css_text, stderr="")
+        tw_proc = subprocess.CompletedProcess(args=["design.md", "export"], returncode=0, stdout=tw_text, stderr="")
+        with (
+            mock.patch.object(design_check.subprocess, "run", autospec=True, side_effect=[err_proc, css_proc, tw_proc]),
+            redirect_stderr(io.StringIO()) as err,
+        ):
+            self.assertEqual(design_check.main([]), 1)
+        self.assertIn("DESIGN.md error [broken-ref]: missing", err.getvalue())
+
+        # Exit 1 with operational stderr (non-JSON stdout) preserves exit code and stderr.
+        stderr_proc = subprocess.CompletedProcess(
+            args=["design.md", "lint"], returncode=1, stdout="", stderr="ENOENT: missing\n"
+        )
+        with (
+            mock.patch.object(design_check.subprocess, "run", autospec=True, return_value=stderr_proc),
+            self.assertRaisesRegex(RuntimeError, r"failed \(exit 1\): ENOENT: missing"),
+        ):
+            design_check.lint_design_md()
+
+        # Exit 1 with info-only or null findings fails closed rather than silently passing.
+        for stdout in (lint_ok, json.dumps({"findings": None})):
+            proc = subprocess.CompletedProcess(args=["design.md", "lint"], returncode=1, stdout=stdout, stderr="err\n")
+            with (
+                mock.patch.object(design_check.subprocess, "run", autospec=True, return_value=proc),
+                self.assertRaisesRegex(RuntimeError, r"failed \(exit 1\): err"),
+            ):
+                design_check.lint_design_md()
+
+    def test_design_write_paths(self) -> None:
 
         with TemporaryDirectory(prefix="fmind-design-") as directory:
             tmp = Path(directory)
@@ -499,6 +561,9 @@ class SharedTests(unittest.TestCase):
         artwork = ROOT / "artworks"
         manifest = json.loads((artwork / "manifest.json").read_text(encoding="utf-8"))
         self.assertTrue((artwork / "OFL.txt").is_file())
+        expected_inputs = {path.name for path in artwork.iterdir() if path.suffix in {".png", ".ttf"}}
+        self.assertTrue(expected_inputs)
+        self.assertEqual(set(manifest["inputs"]), expected_inputs)
         for name, digest in manifest["inputs"].items():
             with self.subTest(source=name):
                 self.assertEqual(hashlib.sha256((artwork / name).read_bytes()).hexdigest(), digest)
@@ -509,9 +574,30 @@ class SharedTests(unittest.TestCase):
                 data = (ROOT / record["file"]).read_bytes()
                 self.assertEqual(hashlib.sha256(data).hexdigest(), record["sha256"])
                 self.assertEqual(len(data), record["bytes"])
-                self.assertTrue((ROOT / record["svg"]).is_file())
+                svg_path = ROOT / record["svg"]
+                self.assertTrue(svg_path.is_file())
+                svg_root = ET.fromstring(svg_path.read_bytes())
+                self.assertTrue(svg_root.tag.endswith("svg"))
                 manifest_assets.update((record["file"], record["svg"]))
         tracked_assets = {
             str(path.relative_to(ROOT)) for path in files("banners", "wallpapers") if path.name != "README.md"
         }
         self.assertEqual(tracked_assets, manifest_assets)
+
+    def test_screenshot_capture_sources_and_helpers(self) -> None:
+        for rel in (*screenshot_capture.THEME_FILES.values(), screenshot_capture.VHS_THEME):
+            with self.subTest(theme=rel):
+                self.assertTrue((THEMES / rel).is_file())
+        self.assertEqual(screenshot_capture.chromium_revision(Path("cache/chromium-1200/chrome-linux/chrome")), 1200)
+        self.assertEqual(screenshot_capture.chromium_revision(Path("cache/custom/chrome-linux/chrome")), -1)
+        with TemporaryDirectory(prefix="fmind-browser-") as directory:
+            tmp = Path(directory)
+            real_bin = tmp / "snap"
+            real_bin.write_text("#!/bin/sh\n", encoding="utf-8")
+            wrapper = tmp / "chromium"
+            wrapper.symlink_to(real_bin)
+            # Symlink-dispatched wrappers must keep their own path, not resolve to snap.
+            self.assertEqual(screenshot_capture.resolve_browser(str(wrapper)), str(wrapper.absolute()))
+        with self.assertRaises(SystemExit) as exited, mock.patch("sys.stdout", new=io.StringIO()):
+            screenshot_capture.main(["--help"])
+        self.assertEqual(exited.exception.code, 0)

@@ -3,5 +3,8 @@
 # Local-only artwork rendering dependency (not needed by `mise run all` or CI).
 # Inherits lockfile, signature verification, and platform settings from the root mise.toml.
 
+[tool_config]
+locked = true
+
 [tools]
 imagemagick = "7.1.2_31"

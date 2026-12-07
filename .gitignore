@@ -1,4 +1,6 @@
-# https://git-scm.com/docs/gitignore
+# Docs: https://git-scm.com/docs/gitignore
+*.py[co]
 .ruff_cache/
+.ty_cache/
 .venv/
 __pycache__/
