@@ -15,6 +15,7 @@
 ### Maintenance
 
 - Align repository tooling, hooks, and CI with `fmind/dot`: move `locked = true` to `[tool_config]` across root/subdir `mise.toml` files, bump `min_version` and workflow `mise` pin to `2026.12.3`, add `check:leaks:staged`, `clean`, and multi-lock `mise lock --check` in `check:tasks`, keep `check:types` strictly offline, enforce `UV_MALWARE_CHECK=1` on artwork script runs, switch `lefthook.yml` to fast staged `pre-commit` safety checks plus full `check` + `test` on `pre-push`, adopt reusable `fmind/.github/.github/workflows/mise-security.yml` and least-privilege `permissions: {}` / `UV_LOCKED: "1"`, harden `pyproject.toml` (`no-build`, `force-exclude`, `ty` rules, Ruff checks), sync `.agents/skills/` screenshot-trigger references, and expand `checks/test_repository.py` (`.py` theme syntax, SVG/manifest input checks, `capture.py` and `design.py` coverage).
+- Upgrade root validation tools (`dprint` `0.66.2`, `jactionlint` `2.7.1`, `lefthook` `2.3.2`, `node` `26.14.0`, `shellcheck` `0.12.0`, `uv` `0.13.13`), `dprint.json` plugins, and Python locks (`ty` `1.2.0`, `markdown` `3.11.4`, `packaging` `26.4`, `fonttools` `4.69.1`), holding `vhs` at `0.12.1` in `screenshots/mise.toml`.
 
 ## 11.0.1 - 2026-11-22
 

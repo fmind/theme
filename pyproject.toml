@@ -9,7 +9,7 @@ dev = [
   "markdown>=3.11.3",
   "pyyaml>=6.0.4",
   "ruff>=0.17.6",
-  "ty>=0.0.107,<0.1", # pre-1.0: pin a compatible range until it stabilizes
+  "ty>=1.1.0",
   "validate-pyproject[all]>=0.27",
 ]
 
