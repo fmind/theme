@@ -11,7 +11,8 @@ aqua.cosign = true
 github_attestations = true
 lockfile = true
 lockfile_platforms = ["linux-arm64", "linux-x64", "macos-arm64"]
-minimum_release_age = "0d"
+# 48h supply-chain cooldown; temporarily set "0d" only when patching a fresh CVE.
+minimum_release_age = "2d"
 
 [tool_config]
 # Enforce locked installs locally and in CI (overrides global locked_scopes = ["global"]).
@@ -33,6 +34,15 @@ node = "26.14.0"
 python = "3.15.2"
 shellcheck = "0.12.0"
 uv = "0.13.13"
+
+[tools."github:github/gh-actions-lock"]
+bin = "gh-actions-lock"
+version = "0.5.1"
+
+[tools."github:github/gh-actions-lock".platforms]
+linux-arm64 = { asset_pattern = "linux-arm64" }
+linux-x64 = { asset_pattern = "linux-amd64" }
+macos-arm64 = { asset_pattern = "darwin-arm64" }
 
 [task_config]
 dir = "{{config_root}}"
@@ -71,12 +81,18 @@ description = "Run the checks that download vulnerability data (pre-push)"
 depends = ["check:vuln"]
 
 [tasks."check:actions"]
-description = "Lint and audit GitHub Actions workflows and Dependabot offline (jactionlint)"
-run = "jactionlint --profile pedantic"
+description = "Lint and audit GitHub Actions workflows, lockfile coverage, and Dependabot offline (jactionlint + gh-actions-lock)"
+run = [
+  "jactionlint --profile pedantic",
+  "gh-actions-lock --verify-local",
+]
 
 [tasks."check:actions:online"]
-description = "Audit GitHub Actions workflows online for impostor commits and vulnerable actions"
-run = "jactionlint --online=strict --strict-exit"
+description = "Audit GitHub Actions workflows and lockfile provenance online (jactionlint + gh-actions-lock)"
+run = [
+  "jactionlint --online=strict --strict-exit",
+  "gh-actions-lock --verify",
+]
 
 [tasks."check:design"]
 description = "Lint DESIGN.md structure, token references and WCAG contrast, and compare the generated token files (design.md)"

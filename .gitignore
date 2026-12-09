@@ -1,4 +1,7 @@
 # Docs: https://git-scm.com/docs/gitignore
+.claude/
+.gemini/
+.pi/
 *.py[co]
 .ruff_cache/
 .ty_cache/
