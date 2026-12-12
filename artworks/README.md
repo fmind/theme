@@ -17,7 +17,7 @@ Per-platform SVGs are generated outputs; direct edits are replaced on regenerati
 
 ## Fidelity
 
-`logo.png` and `reference-banner.png` are unchanged copies of the supplied originals. The logo is embedded as its original PNG bytes and scaled proportionally, without tracing, recoloring or cropping. HarfBuzz shapes actual `GoogleSans-Bold.ttf` glyphs, including kerning, and fontTools exports their outlines so SVG viewers cannot substitute another font.
+`logo.png` and `reference-banner.png` are unchanged copies of the supplied originals. In generated SVGs, the logo is composited onto the solid near-white panel, stripped of metadata, resized to 960 × 960 and embedded as an indexed PNG without tracing, recoloring or cropping. HarfBuzz shapes actual `GoogleSans-Bold.ttf` glyphs, including kerning, and fontTools exports their outlines so SVG viewers cannot substitute another font.
 
 The solid frame and wordmark use the theme blue `#174ea6` from [DESIGN.md](../DESIGN.md). The tagline `#353b4e` and near-white `#fdfdfd` were sampled from the reference's nearly opaque interior regions. The reference and original logo retain their supplied colors, texture and partial transparency; generated exports composite the original logo onto the solid near-white background. Both text colors exceed 4.5:1 contrast on that background.
 

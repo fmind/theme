@@ -29,6 +29,7 @@ BLUE = "#174ea6"
 INK = "#353b4e"
 WHITE = "#fdfdfd"
 WIDTH, HEIGHT = 1988, 536
+LOGO_EMBED_SIZE = 960
 
 VARIANTS: tuple[tuple[str, int, int, float], ...] = (
     ("wallpapers/fmind-desktop-16x9", 3840, 2160, 0.80),
@@ -165,7 +166,28 @@ def lettering(
     )
 
 
-def composition() -> str:
+def embedded_logo(stage: Path) -> str:
+    """Return base64 PNG bytes of logo.png stripped of metadata and sized for 4K exports."""
+    output = stage / "logo-embed.png"
+    run_magick(
+        ARTWORK / "logo.png",
+        "-strip",
+        "-background",
+        WHITE,
+        "-alpha",
+        "remove",
+        "-alpha",
+        "off",
+        "-resize",
+        f"{LOGO_EMBED_SIZE}x{LOGO_EMBED_SIZE}",
+        "-colors",
+        "256",
+        f"PNG8:{output}",
+    )
+    return base64.b64encode(output.read_bytes()).decode()
+
+
+def composition(stage: Path) -> str:
     """Build the faithful panel composition using the authentic logo and Google Sans outlines."""
     import uharfbuzz
     from fontTools.ttLib import TTFont
@@ -175,7 +197,7 @@ def composition() -> str:
     hb: _HarfBuzz = raw_hb
     font_path = ARTWORK / "GoogleSans-Bold.ttf"
     shaping_font = hb.Font(hb.Face(font_path.read_bytes()))
-    logo = base64.b64encode((ARTWORK / "logo.png").read_bytes()).decode()
+    logo = embedded_logo(stage)
     with TTFont(font_path) as font:
         return (
             f'<rect x="10" y="10" width="1968" height="516" rx="48" '
@@ -211,10 +233,9 @@ def render(source: Path, target: Path) -> None:
 
 def generate() -> None:
     """Generate all 10 SVG sources, export exact PNGs, and create validation previews."""
-    art = composition()
-
     with TemporaryDirectory(prefix="fmind-artwork-") as directory:
         stage = Path(directory)
+        art = composition(stage)
         staged: list[tuple[Path, Path]] = []
 
         def stage_path(rel: str) -> Path:

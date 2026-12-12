@@ -49,11 +49,18 @@ ROOT_MARKDOWN_FILES = {"AGENTS.md", "CHANGELOG.md", "DESIGN.md", "README.md"}
 RELEASE_MANIFESTS = {"themes/chrome/manifest.json", "themes/vscode/package.json"}
 # XML files without an XML declaration; other XML and JSON files are recognized by their content.
 XML_SUFFIXES = {".icls"}
+BARE_HEX6_FILES = {
+    "themes/base16/fmind.yaml",
+    "themes/jetbrains/fmind.icls",
+    "themes/matplotlib/fmind.mplstyle",
+}
 # Hex colors as #rrggbb, #rrggbbaa or #aarrggbb. Short forms are skipped: anchors, issue numbers and CSS IDs match them.
 HEX = re.compile(r"(?<![\w&#/])#([0-9a-f]{6}|[0-9a-f]{8})(?![\w-])", re.IGNORECASE)
 BARE_HEX6 = re.compile(r"(?<![0-9a-fA-F#])([0-9a-fA-F]{6})(?![0-9a-fA-F])")
+SHA40 = re.compile(r"[0-9a-f]{40}")
 # Truecolor ANSI SGR sequences (38 foreground, 48 background, 58 underline) in semicolon or ISO-8613-6 colon form.
 SGR_RGB = re.compile(r"(?<!\d)(?:38|48|58)(?:;2;|:2::?)(\d{1,3})[;:](\d{1,3})[;:](\d{1,3})(?!\d)")
+SGR_ANSI = re.compile(r"\\e\[([0-9;:]+)m")
 # Standard 16-color and attribute SGR parameters valid in .dircolors, LS_COLORS, GREP_COLORS and JQ_COLORS.
 SGR_CODES = {
     0,
@@ -74,7 +81,7 @@ SGR_CODES = {
     *range(100, 108),
 }
 DIRCOLORS_KEYWORDS = {"COLOR", "COLORTERM", "EIGHTBIT", "OPTIONS", "TERM"}
-SGR_ENV = re.compile(r"\b(LS_COLORS|GREP_COLORS|JQ_COLORS)=['\"]([^'\"]+)['\"]")
+SGR_ENV = re.compile(r"\b(LS_COLORS|GREP_COLORS|JQ_COLORS)=\$?['\"]([^'\"]+)['\"]")
 # Release versions are X.Y.Z; native format and API versions such as 2, "1" or 1.0 are ignored.
 SEMVER = re.compile(r"\d+\.\d+\.\d+")
 
@@ -228,6 +235,110 @@ def fish_color_entries(text: str, *, script: bool) -> dict[str, str]:
     return entries
 
 
+def resolve_fmind_sha(rel_path: str, ref: str, actions_lock: dict[str, object]) -> str:
+    """Resolve a fmind/.github workflow ref to its 40-char SHA directly or via actions.lock."""
+    if SHA40.fullmatch(ref):
+        return ref
+    lock_key = f"fmind/.github@{ref}"
+    workflows = actions_lock.get("workflows")
+    if not isinstance(workflows, dict):
+        raise AssertionError("actions.lock missing workflows map")
+    wf_refs = workflows.get(rel_path)
+    if not isinstance(wf_refs, list) or lock_key not in wf_refs:
+        raise AssertionError(f"{rel_path}: {lock_key} not recorded in actions.lock workflows")
+    dependencies = actions_lock.get("dependencies")
+    if not isinstance(dependencies, dict):
+        raise AssertionError("actions.lock missing dependencies map")
+    entry = dependencies.get(lock_key)
+    if not isinstance(entry, dict):
+        raise AssertionError(f"{rel_path}: {lock_key} missing from actions.lock dependencies")
+    commit = entry.get("commit")
+    if not isinstance(commit, str) or not commit.startswith("sha1-"):
+        raise AssertionError(f"{rel_path}: invalid actions.lock commit for {lock_key}: {commit!r}")
+    sha = commit.removeprefix("sha1-")
+    if not SHA40.fullmatch(sha):
+        raise AssertionError(f"{rel_path}: non-SHA commit for {lock_key}: {sha!r}")
+    return sha
+
+
+def workflow_uses(workflow: dict[str, object]) -> Iterator[tuple[str, object]]:
+    """Yield (uses, with_block) pairs from every job and step in a workflow."""
+    jobs = workflow.get("jobs")
+    if not isinstance(jobs, dict):
+        return
+    for job in jobs.values():
+        if not isinstance(job, dict):
+            continue
+        if isinstance(uses := job.get("uses"), str):
+            yield uses, job.get("with")
+        steps = job.get("steps")
+        if isinstance(steps, list):
+            for step in steps:
+                if isinstance(step, dict) and isinstance(step_uses := step.get("uses"), str):
+                    yield step_uses, step.get("with")
+
+
+def workflow_pins(
+    rel_path: str,
+    workflow: dict[str, object],
+    actions_lock: dict[str, object],
+) -> tuple[set[str], list[str | None]]:
+    """Return resolved fmind/.github SHAs and mise version pins declared by a workflow."""
+    shas: set[str] = set()
+    versions: list[str | None] = []
+    for uses, with_block in workflow_uses(workflow):
+        if not uses.startswith("fmind/.github/"):
+            continue
+        target, sep, ref = uses.partition("@")
+        if not sep:
+            raise AssertionError(f"{rel_path}: unpinned fmind/.github ref {uses!r}")
+        shas.add(resolve_fmind_sha(rel_path, ref, actions_lock))
+        version_key = (
+            "version"
+            if target.endswith("/setup-mise")
+            else "mise-version"
+            if target.endswith("/mise-security.yml")
+            else None
+        )
+        if version_key is not None:
+            raw = with_block.get(version_key) if isinstance(with_block, dict) else None
+            versions.append(None if raw is None else str(raw))
+    return shas, versions
+
+
+def file_off_palette_colors(path: Path, text: str) -> tuple[list[str], int, bool]:
+    """Return (off_palette_findings, sgr_ansi_hits, has_sgr_env) for one theme file."""
+    rel = path.relative_to(ROOT).as_posix()
+    bad = [
+        f"{rel}: #{value}"
+        for value in HEX.findall(text)
+        # An 8-digit value is #rrggbbaa or #aarrggbb, so either 6-digit part may hold the color.
+        if not {"#" + value[:6].lower(), "#" + value[-6:].lower()} & COLORS
+    ]
+    if rel in BARE_HEX6_FILES:
+        bad.extend(f"{rel}: {value}" for value in BARE_HEX6.findall(text) if f"#{value.lower()}" not in COLORS)
+    for red, green, blue in SGR_RGB.findall(text):
+        channels = (int(red), int(green), int(blue))
+        value = f"#{channels[0]:02x}{channels[1]:02x}{channels[2]:02x}"
+        if any(channel > 255 for channel in channels) or value not in COLORS:
+            bad.append(f"{rel}: {red};{green};{blue}")
+    ansi_hits = SGR_ANSI.findall(text)
+    bad.extend(f"{rel}: {item}" for seq in ansi_hits for item in bad_sgr(seq))
+    if path.name == ".dircolors":
+        for line in text.splitlines():
+            if line.strip() and not line.lstrip().startswith("#"):
+                key, sgr = line.split(None, 1)
+                if key not in DIRCOLORS_KEYWORDS:
+                    bad.extend(f"{rel}: {item}" for item in bad_sgr(sgr))
+    env_matches = SGR_ENV.findall(text)
+    for var, raw in env_matches:
+        for entry in raw.split(":"):
+            if entry:
+                sgr = entry.split("=", 1)[-1] if var != "JQ_COLORS" else entry
+                bad.extend(f"{rel}: {item}" for item in bad_sgr(sgr))
+    return bad, len(ansi_hits), bool(env_matches)
+
+
 class DocumentationTests(unittest.TestCase):
     def test_root_markdown_files(self) -> None:
         root_md = {path.name for path in files("*.md") if path.parent == ROOT}
@@ -250,18 +361,49 @@ class DocumentationTests(unittest.TestCase):
         python_version = (ROOT / ".python-version").read_text(encoding="utf-8").strip()
         self.assertEqual(python_version, mise_config["tools"]["python"])
 
+        wf_dir = ROOT / ".github/workflows"
+        workflows = sorted((*wf_dir.glob("*.yml"), *wf_dir.glob("*.yaml")))
+        self.assertTrue(workflows, "expected at least one GitHub Actions workflow")
+        actions_lock = yaml.safe_load((wf_dir / "actions.lock").read_text(encoding="utf-8"))
+        self.assertIsInstance(actions_lock, dict)
+
         fmind_pins: set[str] = set()
-        mise_versions: set[str] = set()
-        for wf in sorted((ROOT / ".github/workflows").glob("*.yml")):
-            text = wf.read_text(encoding="utf-8")
-            fmind_pins.update(re.findall(r"uses:\s+fmind/\.github/[^\s@]+@([0-9a-f]{40})\b", text))
-            mise_versions.update(re.findall(r'(?m)^\s+(?:mise-)?version:\s*"([^"]+)"$', text))
+        expected_mise = mise_config["min_version"]
+        for wf in workflows:
+            rel = wf.relative_to(ROOT).as_posix()
+            parsed = yaml.safe_load(wf.read_text(encoding="utf-8"))
+            self.assertIsInstance(parsed, dict, rel)
+            shas, versions = workflow_pins(rel, parsed, actions_lock)
+            with self.subTest(workflow=rel):
+                self.assertTrue(shas, "workflow must pin at least one fmind/.github ref")
+                self.assertTrue(versions, "workflow must pin a mise version")
+                self.assertEqual(versions, [expected_mise] * len(versions))
+            fmind_pins.update(shas)
         self.assertEqual(len(fmind_pins), 1, "workflows must pin fmind/.github refs to one SHA")
-        self.assertEqual(
-            mise_versions,
-            {mise_config["min_version"]},
-            "workflow mise version pins must equal mise.toml min_version",
-        )
+
+    def test_workflow_pins_reject_drift(self) -> None:
+        sha = "2bc17596be75d74d5db49b1453569337dc9dd7bb"
+        lock: dict[str, object] = {
+            "workflows": {".github/workflows/ci.yml": ["fmind/.github@v2.0.0"]},
+            "dependencies": {"fmind/.github@v2.0.0": {"commit": f"sha1-{sha}"}},
+        }
+        wf_ok: dict[str, object] = {
+            "jobs": {
+                "ci": {"steps": [{"uses": "fmind/.github/actions/setup-mise@v2.0.0", "with": {"version": "2026.12.3"}}]}
+            }
+        }
+        self.assertEqual(workflow_pins(".github/workflows/ci.yml", wf_ok, lock), ({sha}, ["2026.12.3"]))
+
+        wf_unlocked: dict[str, object] = {
+            "jobs": {"ci": {"steps": [{"uses": "fmind/.github/actions/setup-mise@v1.0.0"}]}}
+        }
+        with self.assertRaises(AssertionError):
+            workflow_pins(".github/workflows/ci.yml", wf_unlocked, lock)
+
+        wf_missing_ver: dict[str, object] = {
+            "jobs": {"scan": {"uses": f"fmind/.github/.github/workflows/mise-security.yml@{sha}"}}
+        }
+        self.assertEqual(workflow_pins(".github/workflows/security.yml", wf_missing_ver, lock), ({sha}, [None]))
 
     def test_all_themes_and_palette_are_documented(self) -> None:
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -507,31 +649,23 @@ class SharedTests(unittest.TestCase):
             self.assertEqual(tw_out.read_text(encoding="utf-8"), "/* tw */\n")
 
     def test_theme_colors_are_palette_colors(self) -> None:
-        # 0x, decimal and Windows BGR color encodings are not checked.
+        # Decimal RGB, float sRGB and binary plist color encodings are not checked.
         off_palette: list[str] = []
+        bare_hex_checked: set[str] = set()
+        sgr_env_files: set[str] = set()
+        sgr_ansi_hits = 0
         for path, text in theme_texts():
-            off_palette.extend(
-                f"{path.relative_to(ROOT)}: #{value}"
-                for value in HEX.findall(text)
-                # An 8-digit value is #rrggbbaa or #aarrggbb, so either 6-digit part may hold the color.
-                if not {"#" + value[:6].lower(), "#" + value[-6:].lower()} & COLORS
-            )
-            for red, green, blue in SGR_RGB.findall(text):
-                channels = (int(red), int(green), int(blue))
-                value = f"#{channels[0]:02x}{channels[1]:02x}{channels[2]:02x}"
-                if any(channel > 255 for channel in channels) or value not in COLORS:
-                    off_palette.append(f"{path.relative_to(ROOT)}: {red};{green};{blue}")
-            if path.name == ".dircolors":
-                for line in text.splitlines():
-                    if line.strip() and not line.lstrip().startswith("#"):
-                        key, sgr = line.split(None, 1)
-                        if key not in DIRCOLORS_KEYWORDS:
-                            off_palette += [f"{path.relative_to(ROOT)}: {item}" for item in bad_sgr(sgr)]
-            for var, raw in SGR_ENV.findall(text):
-                for entry in raw.split(":"):
-                    if entry:
-                        sgr = entry.split("=", 1)[-1] if var != "JQ_COLORS" else entry
-                        off_palette += [f"{path.relative_to(ROOT)}: {item}" for item in bad_sgr(sgr)]
+            rel = path.relative_to(ROOT).as_posix()
+            if rel in BARE_HEX6_FILES:
+                bare_hex_checked.add(rel)
+            bad, ansi_hits, has_env = file_off_palette_colors(path, text)
+            off_palette.extend(bad)
+            sgr_ansi_hits += ansi_hits
+            if has_env:
+                sgr_env_files.add(rel)
+        self.assertEqual(bare_hex_checked, BARE_HEX6_FILES)
+        self.assertGreater(sgr_ansi_hits, 0)
+        self.assertLessEqual({"themes/grep/fmind.sh", "themes/jq/fmind.sh"}, sgr_env_files)
         self.assertEqual(off_palette, [])
 
     def test_ports_do_not_share_identical_files(self) -> None:
@@ -551,11 +685,27 @@ class SharedTests(unittest.TestCase):
     def test_sgr_and_ls_colors_validation(self) -> None:
         sample = "ms=01;38;2;32;33;36;48;2;254;239;195:fn=38:2::23:78:166"
         self.assertEqual(SGR_RGB.findall(sample), [("32", "33", "36"), ("254", "239", "195"), ("23", "78", "166")])
+        self.assertEqual(
+            SGR_ANSI.findall(r"export LESS_TERMCAP_so=$'\e[48;2;210;227;252m\e[38;5;196m'"),
+            ["48;2;210;227;252", "38;5;196"],
+        )
         self.assertEqual(bad_sgr("01;04;31"), [])
         self.assertEqual(bad_sgr("01;38;2;23;78;166;48;2;254;239;195"), [])
         self.assertEqual(bad_sgr("23;78;166"), ["23;78;166"])
         self.assertEqual(bad_sgr("38;5;196"), ["38;5;196"])
         self.assertEqual(bad_sgr("01;38;2;1;2;3"), ["1;2;3"])
+        self.assertEqual(
+            file_off_palette_colors(ROOT / "themes/base16/fmind.yaml", 'base00: "123456"\n'),
+            (["themes/base16/fmind.yaml: 123456"], 0, False),
+        )
+        self.assertEqual(
+            file_off_palette_colors(ROOT / "themes/man-pages/fmind.sh", "export LESS_TERMCAP_mb=$'\\e[38;5;196m'\n"),
+            (["themes/man-pages/fmind.sh: 38;5;196"], 1, False),
+        )
+        self.assertEqual(
+            file_off_palette_colors(ROOT / "themes/grep/fmind.sh", "export GREP_COLORS=$'ms=38;5;196'\n"),
+            (["themes/grep/fmind.sh: 38;5;196"], 0, True),
+        )
 
     def test_artwork_manifest(self) -> None:
         artwork = ROOT / "artworks"

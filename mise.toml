@@ -64,7 +64,7 @@ description = "Run all static checks in parallel"
 depends = ["check:local", "check:network"]
 
 [tasks."check:local"]
-description = "Run the static checks that need no network (pre-commit)"
+description = "Run the static checks that need no network"
 depends = [
   "check:actions",
   "check:design",
@@ -77,7 +77,7 @@ depends = [
 ]
 
 [tasks."check:network"]
-description = "Run the checks that download vulnerability data (pre-push)"
+description = "Run the checks that download vulnerability data"
 depends = ["check:vuln"]
 
 [tasks."check:actions"]
@@ -167,24 +167,11 @@ run = "rm -rf .ruff_cache .ty_cache"
 [tasks.format]
 alias = "f"
 description = "Format Python with Ruff and documentation and configuration with dprint"
-depends = ["format:dprint", "format:python"]
-
-[tasks."format:dprint"]
-description = "Format documentation and configuration in dprint's scope, or only the given files"
-# Lefthook passes `{staged_files}` after `--`; `--` here stops leading-dash filenames from parsing as flags.
-run = "dprint fmt --allow-no-files --"
-
-# Lefthook passes staged files; mise hands variadic arguments over as one shell-quoted
-# string, which `eval "set -- ..."` splits back safely. Without files, Ruff formats the project.
-[tasks."format:python"]
-description = "Sort imports and format Python, or only the given files"
-usage = 'arg "[files]..." default="."'
-run = '''
-set -eu
-eval "set -- ${usage_files:-}"
-uv run --locked ruff check --select=I --fix --force-exclude -- "$@"
-uv run --locked ruff format --force-exclude -- "$@"
-'''
+run = [
+  "dprint fmt --allow-no-files",
+  "uv run --locked ruff check --select=I --fix .",
+  "uv run --locked ruff format .",
+]
 
 [tasks.install]
 alias = "i"
