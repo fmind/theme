@@ -23,16 +23,21 @@ run_auto_install = false
 # Preserve child output; MISE_TASK_QUIET=false restores execution messages.
 quiet = true
 
+[env]
+TRIVY_CONFIG = "trivy.yaml"
+TRIVY_NO_PROGRESS = "true"
+
 [tools]
 betterleaks = "1.10.1"
-dprint = "0.66.2"
+dprint = "0.66.3"
 jactionlint = { version = "2.7.1", workflow = "release.yaml" }
 lefthook = "2.3.2"
 # Node.js runs the design.md linter; mise locks its npm dependencies under .mise/locks/.
-node = "26.14.0"
+node = "26.15.0"
 "npm:@google/design.md" = "0.4.0"
-python = "3.15.2"
+python = "3.15.3"
 shellcheck = "0.12.0"
+trivy = "0.77.0"
 uv = "0.13.13"
 
 [tools."github:github/gh-actions-lock"]
@@ -55,8 +60,7 @@ run = ["mise run check", "mise run test"]
 [tasks.artwork]
 description = "Regenerate branding SVGs, PNGs, previews and manifest from bundled assets"
 dir = "{{config_root}}/artworks"
-env.UV_MALWARE_CHECK = "1"
-run = "mise exec -- uv run --locked --preview-features malware-check --script generate.py"
+run = "mise exec -- uv run --locked python generate.py"
 
 [tasks.check]
 alias = "c"
@@ -105,7 +109,6 @@ run = [
   "dprint check",
   "uv run --locked ruff format --check .",
   "uv lock --check",
-  "uv lock --check --script artworks/generate.py",
 ]
 
 [tasks."check:leaks"]
@@ -145,18 +148,17 @@ run = [
 
 [tasks."check:types"]
 description = "Type-check Python sources (ty)"
-run = [
-  "uv run --locked ty check checks screenshots/capture.py",
-  # Keep check:local offline and avoid unscreened PyPI downloads; `mise run install` primes the script cache.
-  "uv sync --locked --offline --quiet --script artworks/generate.py",
-  'uv run --locked ty check --python "$(uv python find --script artworks/generate.py)" artworks/generate.py',
-]
+run = "uv run --locked ty check checks artworks/generate.py screenshots/capture.py"
 
 [tasks."check:vuln"]
-description = "Audit the root and artwork script locks with OSV (requires network access)"
+description = "Audit Python, npm, and mise locks with OSV and Trivy (requires network access)"
+output = "summary"
 run = [
   "uv audit --preview-features audit-command --locked",
-  "uv audit --preview-features audit-command --locked --script artworks/generate.py",
+  "mise audit --no-global",
+  "mise -C artworks audit --no-global",
+  "mise -C screenshots audit --no-global",
+  "trivy --quiet --config trivy.yaml fs .",
 ]
 
 [tasks.clean]
@@ -178,7 +180,6 @@ alias = "i"
 description = "Install validation dependencies, refusing known malware, and Git hooks"
 run = [
   "UV_MALWARE_CHECK=1 uv sync --locked --preview-features malware-check",
-  "UV_MALWARE_CHECK=1 uv sync --locked --preview-features malware-check --script artworks/generate.py",
   "lefthook install",
 ]
 
@@ -199,8 +200,5 @@ run = "uv run --locked python -W error -m unittest discover -s checks -q"
 
 [tasks.upgrade]
 alias = "u"
-description = "Upgrade root and artwork Python dependencies within constraints, refusing known malware"
-run = [
-  "UV_MALWARE_CHECK=1 uv sync --upgrade --preview-features malware-check",
-  "UV_MALWARE_CHECK=1 uv sync --upgrade --preview-features malware-check --script artworks/generate.py",
-]
+description = "Upgrade Python dependencies within constraints, refusing known malware"
+run = "UV_MALWARE_CHECK=1 uv sync --upgrade --preview-features malware-check"
