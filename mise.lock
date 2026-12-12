@@ -26,26 +26,26 @@ url_api = "https://api.github.com/repos/betterleaks/betterleaks/releases/assets/
 provenance = "cosign"
 
 [[tools.dprint]]
-version = "0.66.2"
+version = "0.66.3"
 backend = "aqua:dprint/dprint"
-specifiers = ["0.66.2"]
+specifiers = ["0.66.3"]
 
 [tools.dprint."platforms.linux-arm64"]
-checksum = "sha256:72a5d3852aec6b0017f0cc67b10f397d104f312274dc26783bca501df77fb185"
-url = "https://github.com/dprint/dprint/releases/download/0.66.2/dprint-aarch64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/842908220"
+checksum = "sha256:434c0da674ecd9202e7cafc3058c19d31d60703eece6a25def5f57e6c6a0a4e8"
+url = "https://github.com/dprint/dprint/releases/download/0.66.3/dprint-aarch64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/851713885"
 provenance = "github-attestations"
 
 [tools.dprint."platforms.linux-x64"]
-checksum = "sha256:3d2156e7b1efb45405257d55913d5ab640179673b9b10a4cd08dfea0c9f576d1"
-url = "https://github.com/dprint/dprint/releases/download/0.66.2/dprint-x86_64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/842908210"
+checksum = "sha256:37f4cbae7c51762ab373f0bf9629fa24238d163423640af8fbf9be9ef1c57ae0"
+url = "https://github.com/dprint/dprint/releases/download/0.66.3/dprint-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/851713886"
 provenance = "github-attestations"
 
 [tools.dprint."platforms.macos-arm64"]
-checksum = "sha256:40207235e18a3f23eb11a4c2b213d9febc0ee24aeefc5cea1363ff488e264a25"
-url = "https://github.com/dprint/dprint/releases/download/0.66.2/dprint-aarch64-apple-darwin.zip"
-url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/842908224"
+checksum = "sha256:7a02f05da0df1604dafa796bf0ad59dc124d83a47721ccbb6841c9682925e34c"
+url = "https://github.com/dprint/dprint/releases/download/0.66.3/dprint-aarch64-apple-darwin.zip"
+url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/851713879"
 provenance = "github-attestations"
 
 [[tools."github:github/gh-actions-lock"]]
@@ -137,21 +137,21 @@ url_api = "https://api.github.com/repos/evilmartians/lefthook/releases/assets/84
 provenance = "github-attestations"
 
 [[tools.node]]
-version = "26.14.0"
+version = "26.15.0"
 backend = "core:node"
-specifiers = ["26.14.0"]
+specifiers = ["26.15.0"]
 
 [tools.node."platforms.linux-arm64"]
-checksum = "sha256:206121672327663b8b41d73a3a72bd412f4e5d336aad55cbdb3abe4af06787c7"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-arm64.tar.gz"
+checksum = "sha256:7fee839b2ac4e5f1ed4cf56c2e484b317e9ca8e06b7829fa10ba465a98251e67"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-arm64.tar.gz"
 
 [tools.node."platforms.linux-x64"]
-checksum = "sha256:a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-x64.tar.gz"
+checksum = "sha256:a531f5c08156828506cb0db029ef0ed4c4411482a2961763bcb1408ff2dbc0c0"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.gz"
 
 [tools.node."platforms.macos-arm64"]
-checksum = "sha256:1c65aaa7d4f1a86e3448f09c536ea45f6e23e2ef472390eee080e9a8deb9a1fe"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-darwin-arm64.tar.gz"
+checksum = "sha256:6de622de10ad1bd66a25d6d5d9cef09aafc9b9985a79e83dfa0d52f0c93be406"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-darwin-arm64.tar.gz"
 
 [[tools."npm:@google/design.md"]]
 version = "0.4.0"
@@ -160,23 +160,23 @@ backend = "npm:@google/design.md"
 specifiers = ["0.4.0"]
 
 [[tools.python]]
-version = "3.15.2"
+version = "3.15.3"
 backend = "core:python"
-specifiers = ["3.15.2"]
+specifiers = ["3.15.3"]
 
 [tools.python."platforms.linux-arm64"]
-checksum = "sha256:d1367a6c3cd86a9e35712072841f1376859f3b47a2a54e224421a0f9fd169047"
-url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.15.2+20261110-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz"
+checksum = "sha256:a2d8699488b6f03face872573a678039f2cf71c87261fe22cbeba82fecf72f27"
+url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.15.3+20261211-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz"
 provenance = "github-attestations"
 
 [tools.python."platforms.linux-x64"]
-checksum = "sha256:ad23d1b73fac26440b0306ae06911031344c49a90ec19716c8362e7fa40cae43"
-url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.15.2+20261110-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+checksum = "sha256:9df18f1211e53504f276e17c4f5a4d833ab1a7d18dc33ca61d26cdfeb8d1ded1"
+url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.15.3+20261211-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
 provenance = "github-attestations"
 
 [tools.python."platforms.macos-arm64"]
-checksum = "sha256:7e58607647b5b4832092a339ff1c55eeeccee128221232509b8fc8d27957065e"
-url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261110/cpython-3.15.2+20261110-aarch64-apple-darwin-install_only_stripped.tar.gz"
+checksum = "sha256:de308fcaed7217c60ca3c0c4cf8afc1f77c07fc929432100beb77b28b33d0a1b"
+url = "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.15.3+20261211-aarch64-apple-darwin-install_only_stripped.tar.gz"
 provenance = "github-attestations"
 
 [[tools.shellcheck]]
@@ -201,6 +201,29 @@ checksum = "sha256:4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c
 checksum_source = "mise-versions"
 url = "https://github.com/koalaman/shellcheck/releases/download/v0.12.0/shellcheck-v0.12.0.darwin.aarch64.tar.xz"
 url_api = "https://api.github.com/repos/koalaman/shellcheck/releases/assets/825569010"
+
+[[tools.trivy]]
+version = "0.77.0"
+backend = "aqua:aquasecurity/trivy"
+specifiers = ["0.77.0"]
+
+[tools.trivy."platforms.linux-arm64"]
+checksum = "sha256:fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595"
+url = "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-ARM64.tar.gz"
+url_api = "https://api.github.com/repos/aquasecurity/trivy/releases/assets/816999478"
+provenance = "cosign"
+
+[tools.trivy."platforms.linux-x64"]
+checksum = "sha256:c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+url = "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
+url_api = "https://api.github.com/repos/aquasecurity/trivy/releases/assets/816999499"
+provenance = "cosign"
+
+[tools.trivy."platforms.macos-arm64"]
+checksum = "sha256:83a0ed9b360e31c07b9bdfed3dadea01136f83fbe3b7f6f57112b2aa033783c5"
+url = "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_macOS-ARM64.tar.gz"
+url_api = "https://api.github.com/repos/aquasecurity/trivy/releases/assets/816999200"
+provenance = "cosign"
 
 [[tools.uv]]
 version = "0.13.13"

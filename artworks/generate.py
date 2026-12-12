@@ -1,8 +1,4 @@
-#!/usr/bin/env -S UV_MALWARE_CHECK=1 uv run --locked --preview-features malware-check --quiet --script
-# /// script
-# requires-python = ">=3.14"
-# dependencies = ["fonttools>=4.60", "uharfbuzz>=0.51"]
-# ///
+#!/usr/bin/env python3
 """Generate faithful Fmind branding wallpapers and banners."""
 
 import argparse

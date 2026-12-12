@@ -19,4 +19,4 @@ jobs:
     with:
       mise-version: "2026.12.3"
       timeout-minutes: 30
-      tools: betterleaks github:github/gh-actions-lock jactionlint shellcheck uv
+      tools: betterleaks github:github/gh-actions-lock jactionlint shellcheck trivy uv

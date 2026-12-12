@@ -11,7 +11,7 @@ mise -C artworks install
 mise run artwork
 ```
 
-The task runs [generate.py](generate.py) with its dependency lockfile and ImageMagick (pinned in [artworks/mise.toml](mise.toml)). Edit this shared generator to change the design or canvas layouts; it recreates the ten self-contained SVGs and RGB PNGs (six wallpapers and four banners, with X, Bluesky and Mastodon sharing `banners/social-1500x500`), composition, contact sheet, crop previews and [hash manifest](manifest.json).
+The task runs [generate.py](generate.py) with the root Python environment and ImageMagick (pinned in [artworks/mise.toml](mise.toml)). Edit this shared generator to change the design or canvas layouts; it recreates the ten self-contained SVGs and RGB PNGs (six wallpapers and four banners, with X, Bluesky and Mastodon sharing `banners/social-1500x500`), composition, contact sheet, crop previews and [hash manifest](manifest.json).
 
 Per-platform SVGs are generated outputs; direct edits are replaced on regeneration. The bundled logo, reference banner and font make regeneration independent of external brand files or installed fonts; uv and mise supply the rendering tools.
 

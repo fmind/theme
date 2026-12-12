@@ -10,11 +10,10 @@ lockfile_platforms = ["linux-arm64", "linux-x64"]
 locked = true
 
 [tools]
-bat = "0.26.1"
-ffmpeg = "9.0.2"
+bat = "0.27.0"
+ffmpeg = "9.1.0"
 fish = "4.9.3"
-neovim = "0.12.6"
+neovim = "0.13.0"
 ttyd = "1.7.7"
-# Hold on 0.12.1 until 2.0.0 is verified with screenshots/demo.tape.
-vhs = "0.12.1"
-zellij = "0.46.0"
+vhs = "2.0.0"
+zellij = "0.46.1"
