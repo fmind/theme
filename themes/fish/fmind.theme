@@ -1,8 +1,8 @@
 # name: fmind
 # preferred_background: ffffff
 # https://fishshell.com/docs/current/cmds/fish_config.html#theme-files
-# Data-only twin of fmind.fish: no [light]/[dark] sections, so it applies on any terminal.
-# fish allows only comments and fish_*color_* lines here; values match fmind.fish.
+# Data-only theme: no [light]/[dark] sections, so it applies on any terminal.
+# fish allows only comments and fish_*color_* lines here.
 
 # Syntax highlighting and prompt identity
 fish_color_normal 202124

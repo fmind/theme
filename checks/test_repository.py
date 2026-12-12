@@ -51,6 +51,7 @@ RELEASE_MANIFESTS = {"themes/chrome/manifest.json", "themes/vscode/package.json"
 XML_SUFFIXES = {".icls"}
 BARE_HEX6_FILES = {
     "themes/base16/fmind.yaml",
+    "themes/fish/fmind.theme",
     "themes/jetbrains/fmind.icls",
     "themes/matplotlib/fmind.mplstyle",
 }
@@ -215,24 +216,6 @@ def links(path: Path) -> Links:
     parser.feed(markdown.markdown(path.read_text(encoding="utf-8"), extensions=["fenced_code", "tables", "toc"]))
     parser.close()
     return parser
-
-
-def fish_color_entries(text: str, *, script: bool) -> dict[str, str]:
-    """Parse fish color variable assignments from fmind.theme or fmind.fish."""
-    entries: dict[str, str] = {}
-    for raw in text.splitlines():
-        line = re.sub(r"(?:^|\s)#.*$", "", raw).strip()
-        if not line:
-            continue
-        if script:
-            if not line.startswith("set -g "):
-                raise AssertionError(f"Unexpected fmind.fish line: {raw!r}")
-            line = line.removeprefix("set -g ").strip()
-        name, value = line.split(None, 1)
-        if name in entries:
-            raise AssertionError(f"Duplicate fish color variable: {name}")
-        entries[name] = value
-    return entries
 
 
 def resolve_fmind_sha(rel_path: str, ref: str, actions_lock: dict[str, object]) -> str:
@@ -489,29 +472,6 @@ class SharedTests(unittest.TestCase):
         for path, text in theme_texts():
             with self.subTest(path=str(path.relative_to(ROOT))):
                 parse(path, text)
-
-    def test_fish_theme_twins_stay_in_sync(self) -> None:
-        theme_map = fish_color_entries((THEMES / "fish/fmind.theme").read_text(encoding="utf-8"), script=False)
-        script_map = fish_color_entries((THEMES / "fish/fmind.fish").read_text(encoding="utf-8"), script=True)
-        self.assertEqual(script_map, theme_map)
-        off_palette = [
-            f"{name}: {value}"
-            for name, raw in theme_map.items()
-            for value in BARE_HEX6.findall(raw)
-            if f"#{value.lower()}" not in COLORS
-        ]
-        self.assertEqual(off_palette, [])
-
-    def test_fish_color_entries_validation(self) -> None:
-        sample = "# comment\nfish_color_normal 202124 # inline\nfish_color_search_match --background=#feefc3\n"
-        self.assertEqual(
-            fish_color_entries(sample, script=False),
-            {"fish_color_normal": "202124", "fish_color_search_match": "--background=#feefc3"},
-        )
-        with self.assertRaises(AssertionError):
-            fish_color_entries("fish_color_normal 202124\n", script=True)
-        with self.assertRaises(AssertionError):
-            fish_color_entries("fish_color_normal 202124\nfish_color_normal 174ea6\n", script=False)
 
     def test_design_check_paths(self) -> None:
         css_text = (ROOT / "themes/css/fmind.css").read_text(encoding="utf-8")
