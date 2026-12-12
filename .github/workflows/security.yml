@@ -15,7 +15,7 @@ jobs:
     name: Full-history and dependency scan
     permissions:
       contents: read
-    uses: fmind/.github/.github/workflows/mise-security.yml@2bc17596be75d74d5db49b1453569337dc9dd7bb # v2.0.0
+    uses: fmind/.github/.github/workflows/mise-security.yml@9f3f8893a61fb3529ec60508639f95f360c7badd # v2.1.0
     with:
       mise-version: "2026.12.3"
       timeout-minutes: 30
