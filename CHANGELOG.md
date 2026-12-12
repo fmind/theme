@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Breaking
+
+- [Fish](themes/fish/): remove the legacy script `themes/fish/fmind.fish` in favor of the data-only `themes/fish/fmind.theme` (`fish_config theme choose fmind`, Fish 3.4 or later); version 11.0.1 keeps `fmind.fish`.
+
 ### Added
 
 - [Typst](themes/typst/): support dynamic `palette-state` and `palette:` overrides in `themes/typst/fmind.typ` and document them in `themes/typst/README.md`.
@@ -15,7 +19,7 @@
 
 ### Maintenance
 
-- Align repository tooling, hooks, and CI with `fmind/dot`: adopt `.github/workflows/actions.lock` with `gh-actions-lock` (`0.5.1`), `fmind/.github/actions/setup-mise@v2.0.0`, reusable `fmind/.github/.github/workflows/mise-security.yml`, least-privilege `permissions: {}` / `UV_LOCKED: "1"`, and a 48h `minimum_release_age = "2d"` cooldown; drop local `.github/actions/setup-mise/action.yml` and `.github/ISSUE_TEMPLATE/theme-problem.yml` in favor of `fmind/.github` defaults; move `locked = true` to `[tool_config]` across root/subdir `mise.toml` files and bump `min_version` / workflow `mise` pin to `2026.12.3`; add `check:leaks:staged`, `clean`, multi-lock `mise lock --check` in `check:tasks`, and host ignores (`.claude/`, `.gemini/`, `.pi/`); switch `lefthook.yml` to `mise exec --`-wrapped direct staged formatters with explicit exclusions plus fast `pre-commit` safety checks and full `check` + `test` on `pre-push`, flattening `mise.toml` `format` and adding explicit `excludes` to `dprint.json`; harden `pyproject.toml` (`no-build`, `force-exclude`, `ty` rules, Ruff checks); sync `.agents/skills/` screenshot-trigger references; and expand `checks/test_repository.py` (`actions.lock`-aware workflow pin parity, `\e[...m` SGR and bare-hex color coverage, `.py` theme syntax, SVG/manifest input checks, `capture.py` and `design.py` coverage).
+- Align repository tooling, hooks, and CI with `fmind/dot`: adopt `.github/workflows/actions.lock` with `gh-actions-lock` (`0.5.1`), `fmind/.github/actions/setup-mise@v2.0.0`, reusable `fmind/.github/.github/workflows/mise-security.yml`, least-privilege `permissions: {}` / `UV_LOCKED: "1"`, and a 48h `minimum_release_age = "2d"` cooldown; drop local `.github/actions/setup-mise/action.yml` and `.github/ISSUE_TEMPLATE/theme-problem.yml` in favor of `fmind/.github` defaults; move `locked = true` to `[tool_config]` across root/subdir `mise.toml` files and bump `min_version` / workflow `mise` pin to `2026.12.3`; add `check:leaks:staged`, `clean`, multi-lock `mise lock --check` in `check:tasks`, and host ignores (`.claude/`, `.gemini/`, `.pi/`); switch `lefthook.yml` to `mise exec --`-wrapped direct staged formatters with explicit exclusions plus fast `pre-commit` safety checks and full `check` + `test` on `pre-push`, flattening `mise.toml` `format` and adding explicit `excludes` to `dprint.json`; harden `pyproject.toml` (`no-build`, `force-exclude`, `ty` rules, Ruff checks); sync `.agents/skills/` screenshot-trigger references; and expand `checks/test_repository.py` (`actions.lock`-aware workflow pin parity, `\e[...m` SGR and bare-hex color coverage including `themes/fish/fmind.theme`, `.py` theme syntax, SVG/manifest input checks, `capture.py` and `design.py` coverage).
 - Upgrade root validation tools (`dprint` `0.66.2`, `jactionlint` `2.7.1`, `lefthook` `2.3.2`, `node` `26.14.0`, `shellcheck` `0.12.0`, `uv` `0.13.13`), `dprint.json` plugins, and Python locks (`ty` `1.2.0`, `markdown` `3.11.4`, `packaging` `26.4`, `fonttools` `4.69.1`), holding `vhs` at `0.12.1` in `screenshots/mise.toml`.
 
 ## 11.0.1 - 2026-11-22
