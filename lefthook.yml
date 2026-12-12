@@ -9,11 +9,15 @@ pre-commit:
   jobs:
     - name: format docs and config
       glob: "**/*.{json,md,toml,yaml,yml}"
-      run: mise run format:dprint -- {staged_files}
+      exclude: "{themes/**,screenshots/samples/**,artworks/manifest.json,.mise/**}"
+      run: mise exec -- dprint fmt --allow-no-files -- {staged_files}
       stage_fixed: true
     - name: format Python
       glob: "**/*.py"
-      run: mise run format:python -- {staged_files}
+      exclude: "{themes/**,screenshots/samples/**}"
+      run: >-
+        mise exec -- uv run --locked ruff check --select=I --fix -- {staged_files} &&
+        mise exec -- uv run --locked ruff format -- {staged_files}
       stage_fixed: true
     - name: safety checks
       group:

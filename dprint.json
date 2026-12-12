@@ -17,6 +17,12 @@
     "/screenshots/mise.toml",
     "/wallpapers/README.md"
   ],
+  "excludes": [
+    "themes/**",
+    "screenshots/samples/**",
+    "artworks/manifest.json",
+    ".mise/**"
+  ],
   "markdown": {
     "textWrap": "never"
   },
