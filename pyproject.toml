@@ -16,6 +16,8 @@ dev = [
 ]
 
 [tool.uv]
+# 48h supply-chain cooldown matching mise.toml; override per package only for urgent CVE fixes.
+exclude-newer = "2d"
 no-build = true
 package = false
 
