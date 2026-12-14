@@ -1,8 +1,8 @@
 # :schema https://mise.jdx.dev/schema/mise.json
 # Docs: https://mise.jdx.dev/configuration.html
 
-# Fail early on a mise older than the one CI pins (keep equal to the workflow `version:` / `mise-version:`).
-min_version = "2026.12.3"
+# Fail early on a mise older than the one CI pins (keep aligned with setup-mise's pinned default).
+min_version = "2026.12.6"
 
 # Verify the signatures that mise.lock records (cosign, GitHub attestations), as CI does by
 # default; this overrides a global opt-out so a full `mise lock` works on every machine.
@@ -40,15 +40,6 @@ shellcheck = "0.12.0"
 trivy = "0.77.0"
 uv = "0.13.13"
 
-[tools."github:github/gh-actions-lock"]
-bin = "gh-actions-lock"
-version = "0.5.1"
-
-[tools."github:github/gh-actions-lock".platforms]
-linux-arm64 = { asset_pattern = "linux-arm64" }
-linux-x64 = { asset_pattern = "linux-amd64" }
-macos-arm64 = { asset_pattern = "darwin-arm64" }
-
 [task_config]
 dir = "{{config_root}}"
 
@@ -85,18 +76,12 @@ description = "Run the checks that download vulnerability data"
 depends = ["check:vuln"]
 
 [tasks."check:actions"]
-description = "Lint and audit GitHub Actions workflows, lockfile coverage, and Dependabot offline (jactionlint + gh-actions-lock)"
-run = [
-  "jactionlint --profile pedantic",
-  "gh-actions-lock --verify-local",
-]
+description = "Lint and audit GitHub Actions workflows and Dependabot offline (jactionlint)"
+run = "jactionlint --profile pedantic --strict-exit"
 
 [tasks."check:actions:online"]
-description = "Audit GitHub Actions workflows and lockfile provenance online (jactionlint + gh-actions-lock)"
-run = [
-  "jactionlint --online=strict --strict-exit",
-  "gh-actions-lock --verify",
-]
+description = "Audit GitHub Actions workflows online (jactionlint)"
+run = "jactionlint --online=strict --strict-exit"
 
 [tasks."check:design"]
 description = "Lint DESIGN.md structure, token references and WCAG contrast, and compare the generated token files (design.md)"

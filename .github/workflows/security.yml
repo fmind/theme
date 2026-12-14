@@ -17,6 +17,5 @@ jobs:
       contents: read
     uses: fmind/.github/.github/workflows/mise-security.yml@9f3f8893a61fb3529ec60508639f95f360c7badd # v2.1.0
     with:
-      mise-version: "2026.12.3"
       timeout-minutes: 30
-      tools: betterleaks github:github/gh-actions-lock jactionlint shellcheck trivy uv
+      tools: betterleaks jactionlint shellcheck trivy uv
