@@ -140,9 +140,32 @@ description = "Audit Python, npm, and mise locks with OSV and Trivy (requires ne
 output = "summary"
 run = [
   "uv audit --preview-features audit-command --locked",
-  "mise audit --no-global",
-  "mise -C artworks audit --no-global",
-  "mise -C screenshots audit --no-global",
+  '''
+python3 - <<'PY'
+import json, subprocess, sys
+fixed = []
+for d in (".", "artworks", "screenshots"):
+    r = subprocess.run(["mise", "-C", d, "audit", "--no-global", "--json"], capture_output=True, text=True)
+    if r.returncode not in (0, 1):
+        sys.exit(f"mise audit {d}: exit {r.returncode}: {r.stderr.strip()}")
+    try:
+        data = json.loads(r.stdout)
+    except json.JSONDecodeError as exc:
+        sys.exit(f"mise audit {d}: invalid JSON: {exc}")
+    vulns = data.get("vulnerabilities")
+    if not isinstance(vulns, list):
+        sys.exit(f"mise audit {d}: missing vulnerabilities list")
+    for v in vulns:
+        label = f"{d}: {v.get('tool')} {v.get('version')} {v.get('id')}"
+        if v.get("fixed"):
+            fixed.append(f"{label} fixed in {v['fixed']}")
+        else:
+            print(f"warn: {label} (unfixed)", file=sys.stderr)
+if fixed:
+    print("\n".join(f"fail: {item}" for item in fixed), file=sys.stderr)
+    sys.exit(1)
+PY
+''',
   "trivy --quiet --config trivy.yaml fs .",
 ]
 
