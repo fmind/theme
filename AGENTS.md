@@ -8,7 +8,7 @@ Fmind light theme and design system: [DESIGN.md](DESIGN.md), native ports under 
 - **Change design tokens in `DESIGN.md` only**: Regenerate `themes/css/fmind.css` and `themes/tailwind/fmind.css` via `mise run tokens` (never hand-edit); when bumping `npm:@google/design.md`, run `mise lock npm:@google/design.md` and sync `@google/design.md@<version>` refs.
 - **Native, focused ports**: Ship native port files only (zero dependencies or build steps) via [theme-port](.agents/skills/theme-port/SKILL.md), keeping only ports deployed by `fmind/dot`, rendered by a Fmind project, or leading Linux/macOS dev/data/AI tools; drop any port lacking a cited upstream `Format:`. Treat path renames/removals as breaking major changes (`fmind/dot` checksum pins depend on `themes/` paths).
 - **Regenerate visuals and keep checks offline**: Edit branding in `artworks/generate.py` (`mise -C artworks install && mise run artwork`, preserving `artworks/OFL.txt`) and regenerate screenshots on Linux (`mise -C screenshots install && mise run screenshots`). Keep `checks/` generic and offline; verify changed ports in the isolated real app.
-- **Formatting boundaries**: Format only `dprint.json` paths and non-excluded Python; never format native `themes/`, `screenshots/samples/`, generated artwork, or lockfiles. Use `git grep` to search files hidden by `.ignore`.
+- **Formatting boundaries**: Format only `dprint.jsonc` paths and non-excluded Python; never format native `themes/`, `screenshots/samples/`, generated artwork, or lockfiles. Use `git grep` to search files hidden by `.ignore`.
 
 ## Commands
 

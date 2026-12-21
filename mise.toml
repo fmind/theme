@@ -28,9 +28,9 @@ TRIVY_CONFIG = "trivy.yaml"
 TRIVY_NO_PROGRESS = "true"
 
 [tools]
-betterleaks = "1.10.1"
+betterleaks = "2.0.3"
 dprint = "0.66.3"
-jactionlint = { version = "2.7.1", workflow = "release.yaml" }
+arbitre = "3.0.0"
 lefthook = "2.3.2"
 # Node.js runs the design.md linter; mise locks its npm dependencies under .mise/locks/.
 node = "26.15.0"
@@ -44,7 +44,6 @@ uv = "0.13.13"
 dir = "{{config_root}}"
 
 [tasks.all]
-alias = "a"
 description = "Validate themes, documentation and artwork"
 run = ["mise run check", "mise run test"]
 
@@ -54,7 +53,6 @@ dir = "{{config_root}}/artworks"
 run = "mise exec -- uv run --locked python generate.py"
 
 [tasks.check]
-alias = "c"
 description = "Run all static checks in parallel"
 depends = ["check:local", "check:network"]
 
@@ -76,12 +74,12 @@ description = "Run the checks that download vulnerability data"
 depends = ["check:vuln"]
 
 [tasks."check:actions"]
-description = "Lint and audit GitHub Actions workflows and Dependabot offline (jactionlint)"
-run = "jactionlint --profile pedantic --strict-exit"
+description = "Lint and audit GitHub Actions workflows and Dependabot offline (arbitre)"
+run = "arbitre --strict-exit"
 
 [tasks."check:actions:online"]
-description = "Audit GitHub Actions workflows online (jactionlint)"
-run = "jactionlint --online=strict --strict-exit"
+description = "Audit GitHub Actions workflows online (arbitre)"
+run = "arbitre --online=strict --strict-exit"
 
 [tasks."check:design"]
 description = "Lint DESIGN.md structure, token references and WCAG contrast, and compare the generated token files (design.md)"
@@ -98,16 +96,18 @@ run = [
 
 [tasks."check:leaks"]
 description = "Scan working-tree files, including untracked files, for leaked secrets"
-# betterleaks 1.10+ loads .betterleaks.toml only when named explicitly.
-run = "betterleaks dir . --config .betterleaks.toml --redact=100 --verbose --no-banner"
+run = [
+  "betterleaks config check --config .betterleaks.toml",
+  "betterleaks fs . --config .betterleaks.toml --redact=100 --no-banner",
+]
 
 [tasks."check:leaks:staged"]
 description = "Scan staged Git changes for leaked secrets"
-run = "betterleaks git --staged --config .betterleaks.toml --redact=100 --verbose --no-banner"
+run = "bash -euo pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | betterleaks stdin --git-diff --config .betterleaks.toml --redact=100 --no-banner'"
 
 [tasks."check:leaks:full"]
 description = "Scan the complete Git history (weekly in security.yml; needs a full clone)"
-run = "betterleaks git --config .betterleaks.toml --redact=100 --verbose --no-banner"
+run = "betterleaks git --config .betterleaks.toml --redact=100 --no-banner"
 
 [tasks."check:lint"]
 description = "Lint Python sources (ruff)"
@@ -170,12 +170,10 @@ PY
 ]
 
 [tasks.clean]
-alias = "n"
 description = "Remove local tool caches"
 run = "rm -rf .ruff_cache .ty_cache"
 
 [tasks.format]
-alias = "f"
 description = "Format Python with Ruff and documentation and configuration with dprint"
 run = [
   "dprint fmt --allow-no-files",
@@ -184,7 +182,6 @@ run = [
 ]
 
 [tasks.install]
-alias = "i"
 description = "Install validation dependencies, refusing known malware, and Git hooks"
 run = [
   "UV_MALWARE_CHECK=1 uv sync --locked --preview-features malware-check",
@@ -201,12 +198,10 @@ description = "Regenerate the CSS and Tailwind token files from DESIGN.md"
 run = "uv run --locked python checks/design.py --write"
 
 [tasks.test]
-alias = "t"
 description = "Check the palette, theme syntax, colors, versions and format citations, documentation links and artwork"
 env.TZ = "UTC"
 run = "uv run --locked python -W error -m unittest discover -s checks -q"
 
 [tasks.upgrade]
-alias = "u"
 description = "Upgrade Python dependencies within constraints, refusing known malware"
 run = "UV_MALWARE_CHECK=1 uv sync --upgrade --preview-features malware-check"

@@ -1,5 +1,35 @@
-# Docs: https://github.com/betterleaks/betterleaks/blob/v1.x/docs/config.md
-title = "fmind-theme"
+# Docs: https://github.com/betterleaks/betterleaks/blob/main/docs/config.md
+# Guarded prefilter skips working-tree caches during `betterleaks fs` while never skipping Git history.
+
+minVersion = "2.0.0"
+
+prefilter = '''
+(attributes["git.sha"] ?? "") == "" && matchesAny(attributes["path"] ?? "", [
+  `^(?:\./)?(?:\.git|\.venv|\.cache|\.pytest_cache|\.ruff_cache|\.ty_cache|\.mise)(?:/|$)`,
+])
+'''
+
+filter = '''
+(
+  (attributes["path"] ?? "") matches `(?:^|/)mise\.lock$`
+  && finding.rule_id == "generic-api-key"
+  && finding.line contains "libpciaccess-0.19-"
+  && (
+    (attributes["git.sha"] ?? "") == ""
+    || attributes["git.sha"] in [
+      "269dc2f84119a2cdd04c42b35d36472672a4b7bc",
+      "337676d5505ee59e5133eba549609edfd480f7a5",
+      "727497c9344a958a91774d256943805fd8e396c0",
+      "dbfa68666bc68a2af1d8ebe862c2fe20cd9fb240",
+    ]
+  )
+) || (
+  attributes["git.sha"] == "8c6d24bdb4ccd3a845f95380a33156d2b431691a"
+  && attributes["path"] == "themes/gtk/kde/plasma/look-and-feel/Fmind/contents/lockscreen/LockScreen.qml"
+  && finding.rule_id == "generic-password"
+  && finding.line contains "TextInput.Password"
+)
+'''
 
 [extend]
 useDefault = true
