@@ -34,7 +34,7 @@ typst compile --format png --ppi 192 diagram.typ diagram.png
 typst compile --format svg diagram.typ diagram.svg
 ```
 
-For paged reports and handouts, apply `#show: fmind-doc` instead of `#show: fmind-diagram`. Fenced `raw` code blocks default to monochrome charcoal `#202124` on light gray `#F1F3F4` so Typst's stock theme never introduces off-palette colors; copy [fmind.tmTheme](../bat/fmind.tmTheme) beside the document and pass `#show: fmind-doc.with(code-theme: "fmind.tmTheme")` for full Fmind syntax highlighting.
+For paged reports and handouts, apply `#show: fmind-doc` instead of `#show: fmind-diagram`. Fenced `raw` code blocks default to monochrome charcoal `#202124` on light gray `#F1F3F4` so Typst's stock theme never introduces off-palette colors; copy [fmind.tmTheme](../bat/fmind.tmTheme) beside the document and pass `#show: fmind-doc.with(code-theme: read("fmind.tmTheme", encoding: none))` for full Fmind syntax highlighting (passing bytes works both standalone and when imported from a package).
 
 `fmind.typ` uses only the Typst standard library: it exports `colors` (all 20 tokens), `palette-state`, `chart-series`, `sans-font`, `mono-fonts`, `fmind-doc`, `fmind-diagram`, the seven `diagram-*` components of [DESIGN.md](../../DESIGN.md#components), and helpers (`muted`, `mono`, `section-label`, `frame`, `chip`, `tile`, `status-badge`, `step-badge`, `flow-arrow`, `loop-back`). Pass `palette: (primary: rgb(...), ...)` to `fmind-doc` or `fmind-diagram` to override document and component tokens, or update `palette-state` dynamically for diagram components.
 

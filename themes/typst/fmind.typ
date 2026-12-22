@@ -70,6 +70,42 @@
 
 #let _resolve-color = resolve-color
 
+#let _plain-text(it) = {
+  if it == none { return "" }
+  if type(it) == str { return it }
+  if type(it) != content { return str(it) }
+  let f = it.func()
+  if f == metadata {
+    return if type(it.value) == dictionary and "__fmind_words__" in it.value { it.value.__fmind_words__ } else { "" }
+  }
+  if f == smartquote { return "'" }
+  if it == [ ] or f == parbreak or f == linebreak or f == h or f == v { return " " }
+  if f == terms.item { return " " + _plain-text(it.term) + " " + _plain-text(it.description) + " " }
+  if f == figure {
+    return " " + _plain-text(it.body) + " " + _plain-text(it.at("caption", default: none)) + " "
+  }
+  if f == quote {
+    return " " + _plain-text(it.body) + " " + _plain-text(it.at("attribution", default: none)) + " "
+  }
+  if f in (list.item, enum.item) { return " " + _plain-text(it.body) + " " }
+  if it.has("text") { return str(it.text) }
+  if it.has("child") { return _plain-text(it.child) }
+  if it.has("body") { return _plain-text(it.body) }
+  if it.has("children") {
+    if it.children.len() == 0 { return "" }
+    let sep = if f in (grid, stack, table, list, enum, terms, table.header, table.footer, grid.header, grid.footer) {
+      " "
+    } else {
+      ""
+    }
+    return it.children.map(_plain-text).join(sep)
+  }
+  ""
+}
+
+// Carry visible text across `context` and `layout` boundaries for downstream word-count queries.
+#let _with-words(src, rendered) = [#metadata((__fmind_words__: _plain-text(src)))#rendered]
+
 // Categorical chart order from DESIGN.md: neutral hues precede green and red.
 #let chart-series = (
   colors.primary,
@@ -84,7 +120,8 @@
 #let mono-fonts = ("Google Sans Code", "DejaVu Sans Mono")
 
 // Paged document show rule for reports, notes and handouts.
-// Pass code-theme: "fmind.tmTheme" (from themes/bat/) for syntax-highlighted code blocks;
+// Pass code-theme: read("fmind.tmTheme", encoding: none) (from themes/bat/) for syntax-highlighted
+// code blocks (bytes work both standalone and when imported from a package);
 // the default `none` keeps fenced blocks monochrome on palette colors instead of Typst's stock theme.
 #let fmind-doc(paper: "a4", margin: 24mm, size: 11pt, code-theme: none, palette: none, body) = {
   let c = _resolve-palette(palette)
@@ -139,17 +176,17 @@
   body
 }
 
-#let muted(body) = context text(size: 0.89em, fill: _current-palette().muted, body)
+#let muted(body) = _with-words(body, context text(size: 0.89em, fill: _current-palette().muted, body))
 
-#let mono(body, fill: auto, weight: "bold") = context {
+#let mono(body, fill: auto, weight: "bold") = _with-words(body, context {
   let c = _current-palette()
   text(font: mono-fonts, weight: weight, fill: _resolve-color(c, fill, c.primary), body)
-}
+})
 
-#let section-label(body) = context align(
+#let section-label(body) = _with-words(body, context align(
   center,
   text(size: 0.86em, weight: "semibold", fill: _current-palette().muted, body),
-)
+))
 
 #let frame(
   fill: auto,
@@ -157,7 +194,7 @@
   radius: 12pt,
   inset: (x: 24pt, y: 20pt),
   body,
-) = context {
+) = _with-words(body, context {
   let c = _current-palette()
   box(
     fill: _resolve-color(c, fill, c.canvas),
@@ -166,9 +203,9 @@
     inset: inset,
     body,
   )
-}
+})
 
-#let status-badge(role: "primary", body) = context {
+#let status-badge(role: "primary", body) = _with-words(body, context {
   let c = _current-palette()
   let roles = (
     primary: c.primary,
@@ -185,19 +222,19 @@
     inset: (x: 8pt, y: 3pt),
     text(size: 0.82em, weight: "semibold", fill: c.canvas, body),
   )
-}
+})
 
-#let step-badge(n, fill: auto) = context {
+#let step-badge(n, fill: auto) = _with-words(n, context {
   let c = _current-palette()
   circle(
     radius: 8.5pt,
     fill: _resolve-color(c, fill, c.primary),
     align(center + horizon, text(fill: c.canvas, weight: "bold", size: 9.5pt, str(n))),
   )
-}
+})
 
 // The seven semantic diagram-* components from DESIGN.md.
-#let diagram-group(title, width: auto, inset: 12pt, radius: 9pt, body) = context {
+#let diagram-group(title, width: auto, inset: 12pt, radius: 9pt, body) = _with-words([#title #body], context {
   let c = _current-palette()
   box(
     width: width,
@@ -211,7 +248,7 @@
       body,
     ),
   )
-}
+})
 
 #let diagram-container(
   width: auto,
@@ -219,7 +256,7 @@
   inset: 12pt,
   radius: 9pt,
   body,
-) = context {
+) = _with-words(body, context {
   let c = _current-palette()
   box(
     width: width,
@@ -229,14 +266,14 @@
     inset: inset,
     text(fill: c.foreground, body),
   )
-}
+})
 
 #let diagram-component(
   width: auto,
   inset: (x: 10pt, y: 7pt),
   radius: 6pt,
   body,
-) = context {
+) = _with-words(body, context {
   let c = _current-palette()
   box(
     width: width,
@@ -246,14 +283,14 @@
     inset: inset,
     text(fill: c.foreground, body),
   )
-}
+})
 
 #let diagram-actor(
   width: auto,
   inset: (x: 12pt, y: 7pt),
   radius: 999pt,
   body,
-) = context {
+) = _with-words(body, context {
   let c = _current-palette()
   box(
     width: width,
@@ -263,14 +300,14 @@
     inset: inset,
     text(fill: c.foreground, body),
   )
-}
+})
 
 #let diagram-external(
   width: auto,
   inset: (x: 10pt, y: 7pt),
   radius: 6pt,
   body,
-) = context {
+) = _with-words(body, context {
   let c = _current-palette()
   box(
     width: width,
@@ -280,14 +317,14 @@
     inset: inset,
     text(fill: c.muted, body),
   )
-}
+})
 
 #let diagram-step(
   width: auto,
   inset: (x: 10pt, y: 7pt),
   radius: 6pt,
   body,
-) = context {
+) = _with-words(body, context {
   let c = _current-palette()
   box(
     width: width,
@@ -297,14 +334,14 @@
     inset: inset,
     text(fill: c.foreground, body),
   )
-}
+})
 
 #let diagram-terminal(
   width: auto,
   inset: (x: 12pt, y: 7pt),
   radius: 6pt,
   body,
-) = context {
+) = _with-words(body, context {
   let c = _current-palette()
   box(
     width: width,
@@ -314,10 +351,10 @@
     inset: inset,
     text(fill: c.canvas, body),
   )
-}
+})
 
 // Composed card, chip, tile and flow helpers for concept illustrations.
-#let chip(width: 176pt, radius: 6pt, body) = context {
+#let chip(width: 176pt, radius: 6pt, body) = _with-words(body, context {
   let c = _current-palette()
   box(
     width: width,
@@ -326,7 +363,7 @@
     inset: (x: 10pt, y: 6.5pt),
     align(center, text(fill: c.foreground, body)),
   )
-}
+})
 
 #let tile(
   title,
@@ -335,7 +372,7 @@
   fill: auto,
   stroke: none,
   title-fill: auto,
-) = context {
+) = _with-words([#title #subtitle], context {
   let c = _current-palette()
   box(
     width: width,
@@ -345,11 +382,11 @@
     inset: (x: 10pt, y: 7pt),
     align(center, stack(spacing: 4pt, mono(title, fill: title-fill), muted(subtitle))),
   )
-}
+})
 
 #let flow-arrow(step: none, caption: none, length: 34pt, dir: ltr) = {
   assert(dir in (ltr, rtl, ttb, btt), message: "Unknown flow-arrow dir: " + repr(dir))
-  context {
+  _with-words([#if step != none [#step] #if caption != none [#caption]], context {
     let c = _current-palette()
     let shaft = if dir in (ltr, rtl) {
       line(length: length, stroke: 1.6pt + c.primary)
@@ -379,59 +416,62 @@
     items.push(arrow)
     if caption != none { items.push(muted(caption)) }
     align(center + horizon, stack(spacing: 5pt, ..items))
-  }
+  })
 }
 
-#let loop-back(caption, step: none, inset-x: 88pt, fill: auto, body) = layout(size => context {
-  let c = _current-palette()
-  let bg = _resolve-color(c, fill, c.canvas)
-  let body-w = measure(width: size.width, body).width
-  let raw-inset = if type(inset-x) == ratio {
-    body-w * inset-x
-  } else if type(inset-x) == relative {
-    body-w * inset-x.ratio + inset-x.length.to-absolute()
-  } else if type(inset-x) == length {
-    inset-x.to-absolute()
-  } else {
-    panic("inset-x must be a length, ratio, or relative length: " + repr(inset-x))
-  }
-  let inset = calc.max(0pt, calc.min(raw-inset, calc.max(0pt, (body-w - 16pt) / 2)))
-  let w = calc.max(0pt, body-w - 2 * inset)
-  let tag = if step != none {
-    stack(dir: ltr, spacing: 6pt, step-badge(step), align(horizon, caption))
-  } else {
-    caption
-  }
-  stack(
-    spacing: 6pt,
-    body,
-    box(width: body-w, inset: (bottom: 8pt))[
-      #pad(
-        left: inset,
-        right: inset,
-        box(
-          width: w,
-          height: 22pt,
-          stroke: (
-            left: 1.6pt + c.primary,
-            right: 1.6pt + c.primary,
-            bottom: 1.6pt + c.primary,
-          ),
-          radius: (bottom: 7pt),
-        )[
-          #place(
-            top + left,
-            dx: -3.8pt,
-            dy: -2pt,
-            polygon(fill: c.primary, (3.8pt, 0pt), (7.6pt, 7pt), (0pt, 7pt)),
-          )
-        ],
-      )
-      #place(
-        bottom + center,
-        dy: 8.5pt,
-        box(fill: bg, inset: (x: 8pt, y: 1pt), tag),
-      )
-    ],
-  )
-})
+#let loop-back(caption, step: none, inset-x: 88pt, fill: auto, body) = _with-words(
+  [#if step != none [#step] #caption #body],
+  layout(size => context {
+    let c = _current-palette()
+    let bg = _resolve-color(c, fill, c.canvas)
+    let body-w = measure(width: size.width, body).width
+    let raw-inset = if type(inset-x) == ratio {
+      body-w * inset-x
+    } else if type(inset-x) == relative {
+      body-w * inset-x.ratio + inset-x.length.to-absolute()
+    } else if type(inset-x) == length {
+      inset-x.to-absolute()
+    } else {
+      panic("inset-x must be a length, ratio, or relative length: " + repr(inset-x))
+    }
+    let inset = calc.max(0pt, calc.min(raw-inset, calc.max(0pt, (body-w - 16pt) / 2)))
+    let w = calc.max(0pt, body-w - 2 * inset)
+    let tag = if step != none {
+      stack(dir: ltr, spacing: 6pt, step-badge(step), align(horizon, caption))
+    } else {
+      caption
+    }
+    stack(
+      spacing: 6pt,
+      body,
+      box(width: body-w, inset: (bottom: 8pt))[
+        #pad(
+          left: inset,
+          right: inset,
+          box(
+            width: w,
+            height: 22pt,
+            stroke: (
+              left: 1.6pt + c.primary,
+              right: 1.6pt + c.primary,
+              bottom: 1.6pt + c.primary,
+            ),
+            radius: (bottom: 7pt),
+          )[
+            #place(
+              top + left,
+              dx: -3.8pt,
+              dy: -2pt,
+              polygon(fill: c.primary, (3.8pt, 0pt), (7.6pt, 7pt), (0pt, 7pt)),
+            )
+          ],
+        )
+        #place(
+          bottom + center,
+          dy: 8.5pt,
+          box(fill: bg, inset: (x: 8pt, y: 1pt), tag),
+        )
+      ],
+    )
+  }),
+)
