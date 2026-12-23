@@ -1,6 +1,5 @@
 {
   "theme": "base",
-  "look": "classic",
   "layout": "dagre",
   "fontFamily": "\"Google Sans\", sans-serif",
   "themeVariables": {
@@ -186,19 +185,19 @@
     "commitLabelBackground": "#f1f3f4",
     "tagLabelColor": "#202124",
     "tagLabelBackground": "#feefc3",
-    "tagLabelBorder": "#934900"
-  },
-  "xyChart": {
-    "backgroundColor": "#ffffff",
-    "titleColor": "#202124",
-    "xAxisTitleColor": "#202124",
-    "xAxisLabelColor": "#595d62",
-    "xAxisTickColor": "#595d62",
-    "xAxisLineColor": "#595d62",
-    "yAxisTitleColor": "#202124",
-    "yAxisLabelColor": "#595d62",
-    "yAxisTickColor": "#595d62",
-    "yAxisLineColor": "#595d62",
-    "plotColorPalette": "#174ea6,#00636d,#934900,#681da8,#0d652d,#a50e0e"
+    "tagLabelBorder": "#934900",
+    "xyChart": {
+      "backgroundColor": "#ffffff",
+      "titleColor": "#202124",
+      "xAxisTitleColor": "#202124",
+      "xAxisLabelColor": "#595d62",
+      "xAxisTickColor": "#595d62",
+      "xAxisLineColor": "#595d62",
+      "yAxisTitleColor": "#202124",
+      "yAxisLabelColor": "#595d62",
+      "yAxisTickColor": "#595d62",
+      "yAxisLineColor": "#595d62",
+      "plotColorPalette": "#174ea6,#00636d,#934900,#681da8,#0d652d,#a50e0e"
+    }
   }
 }

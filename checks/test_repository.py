@@ -236,29 +236,21 @@ def workflow_uses(workflow: dict[str, object]) -> Iterator[tuple[str, object]]:
 
 
 def workflow_pins(rel_path: str, workflow: dict[str, object]) -> tuple[set[str], list[str]]:
-    """Return resolved 40-char fmind/.github SHAs and explicit mise version overrides declared by a workflow."""
+    """Return resolved 40-char jdx/mise-action SHAs and min_version values declared by a workflow."""
     shas: set[str] = set()
     versions: list[str] = []
     for uses, with_block in workflow_uses(workflow):
-        if not uses.startswith("fmind/.github/"):
+        if not uses.startswith("jdx/mise-action"):
             continue
-        target, sep, ref = uses.partition("@")
+        _target, sep, ref = uses.partition("@")
         if not sep or not SHA40.fullmatch(ref):
-            raise AssertionError(f"{rel_path}: fmind/.github ref must be pinned to a 40-char SHA, got {uses!r}")
+            raise AssertionError(f"{rel_path}: jdx/mise-action ref must be pinned to a 40-char SHA, got {uses!r}")
         shas.add(ref)
-        version_key = (
-            "version"
-            if target.endswith("/setup-mise")
-            else "mise-version"
-            if target.endswith("/mise-security.yml")
-            else None
-        )
-        if (
-            version_key is not None
-            and isinstance(with_block, dict)
-            and (raw := with_block.get(version_key)) is not None
-        ):
-            versions.append(str(raw))
+        if isinstance(with_block, dict):
+            if "version" in with_block:
+                raise AssertionError(f"{rel_path}: jdx/mise-action must not pin exact version")
+            if (raw := with_block.get("min_version")) is not None:
+                versions.append(str(raw))
     return shas, versions
 
 
@@ -321,7 +313,7 @@ class DocumentationTests(unittest.TestCase):
         workflows = sorted((*wf_dir.glob("*.yml"), *wf_dir.glob("*.yaml")))
         self.assertTrue(workflows, "expected at least one GitHub Actions workflow")
 
-        fmind_pins: set[str] = set()
+        mise_pins: set[str] = set()
         expected_mise = mise_config["min_version"]
         for wf in workflows:
             rel = wf.relative_to(ROOT).as_posix()
@@ -329,28 +321,29 @@ class DocumentationTests(unittest.TestCase):
             self.assertIsInstance(parsed, dict, rel)
             shas, versions = workflow_pins(rel, parsed)
             with self.subTest(workflow=rel):
-                self.assertTrue(shas, "workflow must pin at least one fmind/.github ref")
+                self.assertTrue(shas, "workflow must pin at least one jdx/mise-action ref")
                 self.assertEqual(versions, [expected_mise] * len(versions))
-            fmind_pins.update(shas)
-        self.assertEqual(len(fmind_pins), 1, "workflows must pin fmind/.github refs to one SHA")
+            mise_pins.update(shas)
+        self.assertEqual(len(mise_pins), 1, "workflows must pin jdx/mise-action refs to one SHA")
 
     def test_workflow_pins_reject_drift(self) -> None:
-        sha = "9f3f8893a61fb3529ec60508639f95f360c7badd"
+        sha = "138657d3802327733c2c415677eb495ff96a46ca"
         wf_ok: dict[str, object] = {
             "jobs": {
-                "ci": {"steps": [{"uses": f"fmind/.github/actions/setup-mise@{sha}", "with": {"version": "2026.12.6"}}]}
+                "ci": {"steps": [{"uses": f"jdx/mise-action@{sha}", "with": {"min_version": "2026.12.6"}}]}
             }
         }
         self.assertEqual(workflow_pins(".github/workflows/ci.yml", wf_ok), ({sha}, ["2026.12.6"]))
 
-        wf_tag: dict[str, object] = {"jobs": {"ci": {"steps": [{"uses": "fmind/.github/actions/setup-mise@v2.1.0"}]}}}
+        wf_tag: dict[str, object] = {"jobs": {"ci": {"steps": [{"uses": "jdx/mise-action@v5.6.0"}]}}}
         with self.assertRaises(AssertionError):
             workflow_pins(".github/workflows/ci.yml", wf_tag)
 
-        wf_default_ver: dict[str, object] = {
-            "jobs": {"scan": {"uses": f"fmind/.github/.github/workflows/mise-security.yml@{sha}"}}
+        wf_pinned_ver: dict[str, object] = {
+            "jobs": {"ci": {"steps": [{"uses": f"jdx/mise-action@{sha}", "with": {"version": "2026.12.6"}}]}}
         }
-        self.assertEqual(workflow_pins(".github/workflows/security.yml", wf_default_ver), ({sha}, []))
+        with self.assertRaises(AssertionError):
+            workflow_pins(".github/workflows/ci.yml", wf_pinned_ver)
 
     def test_all_themes_and_palette_are_documented(self) -> None:
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

@@ -1,7 +1,7 @@
 # :schema https://mise.jdx.dev/schema/mise.json
 # Docs: https://mise.jdx.dev/configuration.html
 
-# Fail early on a mise older than the one CI pins (keep aligned with setup-mise's pinned default).
+# Fail early on a mise older than the one CI enforces.
 min_version = "2026.12.6"
 
 # Verify the signatures that mise.lock records (cosign, GitHub attestations), as CI does by
