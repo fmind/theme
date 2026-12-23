@@ -2,7 +2,7 @@
 # Docs: https://mise.jdx.dev/configuration.html
 
 # Fail early on a mise older than the one CI enforces.
-min_version = "2026.12.6"
+min_version = "2026.12.12"
 
 # Verify the signatures that mise.lock records (cosign, GitHub attestations), as CI does by
 # default; this overrides a global opt-out so a full `mise lock` works on every machine.
