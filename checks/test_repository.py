@@ -45,7 +45,7 @@ APPS = sorted(path for path in THEMES.iterdir() if path.is_dir() and not path.na
 PALETTE: PaletteConfig = yaml.safe_load((ROOT / "checks/palette.yaml").read_text(encoding="utf-8"))
 DESIGN: DesignFrontmatter = yaml.safe_load((ROOT / "DESIGN.md").read_text(encoding="utf-8").split("---\n")[1])
 COLORS: set[str] = {value.lower() for value in DESIGN["colors"].values()}
-ROOT_MARKDOWN_FILES = {"AGENTS.md", "CHANGELOG.md", "DESIGN.md", "README.md"}
+ROOT_MARKDOWN_FILES = {"AGENTS.md", "DESIGN.md", "README.md"}
 RELEASE_MANIFESTS = {"themes/chrome/manifest.json", "themes/vscode/package.json"}
 # XML files without an XML declaration; other XML and JSON files are recognized by their content.
 XML_SUFFIXES = {".icls"}

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Fmind light theme and design system: [DESIGN.md](DESIGN.md), native ports under `themes/`, and brand artwork. Keep only four root Markdown files: `AGENTS.md`, `CHANGELOG.md`, `DESIGN.md`, and [README.md](README.md).
+Fmind light theme and design system: [DESIGN.md](DESIGN.md), native ports under `themes/`, and brand artwork. Keep only three root Markdown files: `AGENTS.md`, `DESIGN.md`, and [README.md](README.md).
 
 ## Principles
 

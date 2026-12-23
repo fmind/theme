@@ -17,7 +17,7 @@ Repo-specific checklist for **explicitly authorized** `fmind/theme` releases; ge
 ## Workflow
 
 1. **Qualify locally**: run `mise install && mise run install && mise run all` (scope `MISE_IGNORED_CONFIG_PATHS` if global mise tools conflict). Verify changed themes manually in real apps and refresh Linux terminal screenshots when a screenshot-trigger port (`bat`, `fish`, `nvim`, `vhs`, `zellij`, per `screenshots/capture.py`) changed.
-1. **Bump manifests and changelog**: check `git grep -l -F <previous> -- pyproject.toml themes`, update `pyproject.toml`, `themes/chrome/manifest.json`, and `themes/vscode/package.json`, run `uv lock`, rename `## Unreleased` in `CHANGELOG.md` to `## X.Y.Z - YYYY-MM-DD`, re-run `mise run all`, commit `chore(release): X.Y.Z`, and push `main`.
+1. **Bump manifests**: check `git grep -l -F <previous> -- pyproject.toml themes`, update `pyproject.toml`, `themes/chrome/manifest.json`, and `themes/vscode/package.json`, run `uv lock`, re-run `mise run all`, commit `chore(release): X.Y.Z`, and push `main` (publish release notes on GitHub Releases rather than a tracked `CHANGELOG.md`).
 1. **Gate exact-head CI, tag, and publish**: wait for CI on `HEAD`, push annotated `vX.Y.Z`, and create the GitHub Release via stdin (`--notes-file -`; never write temp `*.md` files at repo root, as `test_root_markdown_files` rejects them; source archives are the payload, no PyPI/marketplace publish):
 
    ```bash

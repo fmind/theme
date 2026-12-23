@@ -6,7 +6,7 @@
 
 Light-only design system and native theme catalog for Linux and macOS terminals, editors, coding agents, sites, charts and diagrams. Copy any native file under `themes/` with zero build steps or dependencies, or drop [fmind.css](themes/css/fmind.css) or [DESIGN.md](DESIGN.md) into a project.
 
-[Previews](#previews) · [Design system](#design-system) · [Palette](#palette) · [Themes](#available-themes) · [Contribute](#contribute) · [Changelog](CHANGELOG.md)
+[Previews](#previews) · [Design system](#design-system) · [Palette](#palette) · [Themes](#available-themes) · [Contribute](#contribute)
 
 ## Previews
 
