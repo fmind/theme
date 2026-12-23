@@ -329,9 +329,7 @@ class DocumentationTests(unittest.TestCase):
     def test_workflow_pins_reject_drift(self) -> None:
         sha = "138657d3802327733c2c415677eb495ff96a46ca"
         wf_ok: dict[str, object] = {
-            "jobs": {
-                "ci": {"steps": [{"uses": f"jdx/mise-action@{sha}", "with": {"min_version": "2026.12.6"}}]}
-            }
+            "jobs": {"ci": {"steps": [{"uses": f"jdx/mise-action@{sha}", "with": {"min_version": "2026.12.6"}}]}}
         }
         self.assertEqual(workflow_pins(".github/workflows/ci.yml", wf_ok), ({sha}, ["2026.12.6"]))
 
