@@ -142,8 +142,15 @@ depends = ["build:ops"]
 run = "{{vars.theme_ops}} design --write"
 
 [tasks.upgrade]
-description = "Upgrade Go dependencies within compatible majors and tidy go.mod"
-run = ["go get -u ./...", "go mod tidy"]
+description = "Upgrade Go deps, mise pins, GitHub Actions SHAs, and dprint plugins"
+run = [
+  "go get -u ./...",
+  "go mod tidy",
+  "dot tool mise upgrade",
+  "dot tool mise upgrade --dir screenshots",
+  "arbitre update --apply",
+  "dprint config update --minimum-dependency-age P2D --yes",
+]
 
 [tasks.vuln]
 description = "Scan Go dependencies and stdlib for known vulnerabilities (requires network)"
