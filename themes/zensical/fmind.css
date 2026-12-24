@@ -89,4 +89,55 @@
   & .md-typeset .linenodiv pre {
     color: #595d62;
   }
+
+  & .mermaid-flowchart .edgeLabel rect,
+  & .mermaid-state .edgeLabel rect {
+    stroke: none;
+  }
+
+  & .mermaid-sequence .messageText {
+    paint-order: stroke;
+    stroke: #ffffff;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+}
+
+/* Mermaid v13 dark-mode overrides only; stock Zensical slate chrome stays unchanged. */
+[data-md-color-scheme="slate"] {
+  & .mermaid-flowchart .edgeLabel rect,
+  & .mermaid-state .edgeLabel rect {
+    stroke: none;
+  }
+
+  & .mermaid-flowchart .cluster > rect {
+    stroke: #9aa0a6;
+  }
+
+  & .mermaid-sequence .messageText {
+    paint-order: stroke;
+    stroke: #202124;
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+
+  & .mermaid-sequence {
+    --mermaid-noteBkgColor: #202124;
+    --mermaid-noteBorderColor: #e37400;
+    --mermaid-noteTextColor: #ffffff;
+    --mermaid-actorLineColor: #595d62;
+  }
+
+  & .mermaid-mindmap {
+    --mermaid-lineColor: #9aa0a6;
+    --mermaid-mindmapSectionBorder1: #4285f4;
+    --mermaid-mindmapSectionBorder2: #e37400;
+    --mermaid-mindmapSectionBorder3: #34a853;
+    --mermaid-mindmapSectionBorder4: #fbbc04;
+    --mermaid-mindmapSectionBorder5: #ea4335;
+  }
+
+  & .mermaid-xychart {
+    --mermaid-xyChartBackgroundColor: #202124;
+  }
 }

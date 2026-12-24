@@ -1,0 +1,42 @@
+/* Fmind host stylesheet for Mermaid v13 SVG output.
+   Mermaid v13 removed themeCSS in favor of host CSS and --mermaid-* custom properties. */
+
+.mermaid-flowchart .edgeLabel rect,
+.mermaid-state .edgeLabel rect {
+  stroke: none;
+}
+
+.mermaid-sequence .messageText {
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+:is([data-theme="dark"], [data-md-color-scheme="slate"], .dark) .mermaid-flowchart .cluster > rect {
+  stroke: #9aa0a6;
+}
+
+:is([data-theme="dark"], [data-md-color-scheme="slate"], .dark) .mermaid-sequence .messageText {
+  stroke: #202124;
+}
+
+:is([data-theme="dark"], [data-md-color-scheme="slate"], .dark) .mermaid-sequence {
+  --mermaid-noteBkgColor: #202124;
+  --mermaid-noteBorderColor: #e37400;
+  --mermaid-noteTextColor: #ffffff;
+  --mermaid-actorLineColor: #595d62;
+}
+
+:is([data-theme="dark"], [data-md-color-scheme="slate"], .dark) .mermaid-mindmap {
+  --mermaid-lineColor: #9aa0a6;
+  --mermaid-mindmapSectionBorder1: #4285f4;
+  --mermaid-mindmapSectionBorder2: #e37400;
+  --mermaid-mindmapSectionBorder3: #34a853;
+  --mermaid-mindmapSectionBorder4: #fbbc04;
+  --mermaid-mindmapSectionBorder5: #ea4335;
+}
+
+:is([data-theme="dark"], [data-md-color-scheme="slate"], .dark) .mermaid-xychart {
+  --mermaid-xyChartBackgroundColor: #202124;
+}
