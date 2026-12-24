@@ -4,12 +4,15 @@ name: Fmind
 description: Calm, exact, spacious light design for Médéric Hurier's (Fmind) own work on AI agents, MLOps and security.
 colors:
   canvas: "#FFFFFF"
+  surface: "#F8F9FA"
   panel: "#F1F3F4"
+  hairline: "#DADCE0"
   border: "#9AA0A6"
   muted: "#595D62"
   foreground: "#202124"
   primary: "#174EA6"
   focus: "#4285F4"
+  wash: "#E8F0FE"
   selection: "#D2E3FC"
   error: "#A50E0E"
   error-accent: "#EA4335"
@@ -27,23 +30,25 @@ typography:
   display:
     fontFamily: Google Sans
     fontSize: 48px
-    fontWeight: 700
-    lineHeight: "1.25"
+    fontWeight: 500
+    lineHeight: "1.15"
+    letterSpacing: -0.02em
   headline-lg:
     fontFamily: Google Sans
     fontSize: 36px
-    fontWeight: 700
-    lineHeight: "1.25"
+    fontWeight: 500
+    lineHeight: "1.2"
+    letterSpacing: -0.015em
   headline-md:
     fontFamily: Google Sans
     fontSize: 24px
-    fontWeight: 600
-    lineHeight: "1.375"
+    fontWeight: 500
+    lineHeight: "1.35"
   headline-sm:
     fontFamily: Google Sans
     fontSize: 20px
-    fontWeight: 600
-    lineHeight: "1.375"
+    fontWeight: 500
+    lineHeight: "1.35"
   body-lg:
     fontFamily: Google Sans
     fontSize: 18px
@@ -62,7 +67,7 @@ typography:
   label-md:
     fontFamily: Google Sans
     fontSize: 12px
-    fontWeight: 600
+    fontWeight: 500
     lineHeight: "1.5"
   code-md:
     fontFamily: Google Sans Code
@@ -73,6 +78,7 @@ rounded:
   md: 8px
   lg: 12px
   xl: 16px
+  2xl: 24px
   full: 9999px
 spacing:
   unit: 4px
@@ -83,6 +89,7 @@ spacing:
   xl: 32px
   reading-width: 768px
   page-width: 1152px
+  site-width: 1280px
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
@@ -90,8 +97,8 @@ components:
     typography: "{typography.body-sm}"
     rounded: "{rounded.full}"
   button-secondary:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.foreground}"
+    backgroundColor: "{colors.wash}"
+    textColor: "{colors.primary}"
     typography: "{typography.body-sm}"
     rounded: "{rounded.full}"
   input:
@@ -117,6 +124,10 @@ components:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.foreground}"
     rounded: "{rounded.xl}"
+  card-surface:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.2xl}"
   selection:
     backgroundColor: "{colors.selection}"
     textColor: "{colors.foreground}"
@@ -125,6 +136,9 @@ components:
     width: 2px
   divider:
     backgroundColor: "{colors.border}"
+    height: 1px
+  divider-hairline:
+    backgroundColor: "{colors.hairline}"
     height: 1px
   underline-error:
     backgroundColor: "{colors.error-accent}"
@@ -207,15 +221,18 @@ The design is light only. Terminal and editor themes in this repository apply th
 
 ## Colors
 
-The palette is the 15 Google News colors plus five custom shades (white, dark gray, dark orange, purple and teal). Each hue has three jobs: dark shades carry text, bright shades mark active states and accents, and pale shades provide surfaces.
+The palette is the 15 Google News colors plus eight custom shades (white, off-white, hairline gray, dark gray, pale blue, dark orange, purple and teal). Each hue has three jobs: dark shades carry text, bright shades mark active states and accents, and pale shades provide surfaces.
 
 - **White (#FFFFFF, canvas):** the main background and label text on dark fills.
+- **Off-white (#F8F9FA, surface):** alternating web bands and borderless bento cards.
 - **Light gray (#F1F3F4, panel):** groups, panels, code blocks and neutral surfaces.
-- **Gray (#9AA0A6, border):** decorative boundaries and separators, never small text.
-- **Dark gray (#595D62, muted):** secondary text, comments and essential control borders.
+- **Hairline gray (#DADCE0, hairline):** quiet web card borders and FAQ dividers, never text or form outlines.
+- **Gray (#9AA0A6, border):** diagram and terminal separators, never small text.
+- **Dark gray (#595D62, muted):** secondary text, comments and interactive form control borders only.
 - **Charcoal (#202124, foreground):** body text, variables and punctuation.
 - **Dark blue (#174EA6, primary):** headings, links, keywords, calls and the logo frame. The single brand accent.
 - **Medium blue (#4285F4, focus):** cursors, active controls and focus rings.
+- **Pale blue (#E8F0FE, wash):** hero showcase stages, tonal secondary buttons and closing CTA bands.
 - **Light blue (#D2E3FC, selection):** selected rows and primary containers.
 - **Error (dark red #A50E0E, medium red #EA4335, light red #FAD2CF):** error text, markers and underlines, removed or failed regions.
 - **Warning (dark orange #934900, orange #E37400, yellow #FBBC04, light yellow #FEEFC3):** warning text, numbers and constants, attention fills, active tabs and current matches, and changed or caution regions.
@@ -225,9 +242,9 @@ The palette is the 15 Google News colors plus five custom shades (white, dark gr
 
 ## Typography
 
-Google Sans carries headings and body text, and Google Sans Code carries code, commands, paths and protocol fields. Terminals use GoogleSansCode Nerd Font Mono. Use only regular (400), semibold (600) and bold (700), with real bold and italic faces. Never synthesize slanting or weight.
+Google Sans carries headings and body text, and Google Sans Code carries code, commands, paths and protocol fields. Terminals use GoogleSansCode Nerd Font Mono. Use regular (400), medium (500), semibold (600) and bold (700), with real bold and italic faces. Lead headlines, navigation, labels and buttons with regular (400) and medium (500), reserving bold (700) sparingly for short brand anchors or key metrics. Never synthesize slanting or weight.
 
-Headlines are bold dark charcoal or dark blue. Body text is regular charcoal with relaxed leading. Labels are small semibold sentence case in dark gray with normal tracking. Never set labels in all caps or letter-space them. Bundle the static TTF faces with their OFL notices in standalone deliverables and verify they load before export: [Google Sans](https://github.com/googlefonts/googlesans) and [Google Sans Code](https://github.com/googlefonts/googlesans-code).
+Headlines are medium charcoal or dark blue with tight leading. Body text is regular charcoal with relaxed leading. Labels are small medium sentence case in dark gray with normal tracking. Never set labels in all caps or letter-space them. Bundle the static TTF faces with their OFL notices in standalone deliverables and verify they load before export: [Google Sans](https://github.com/googlefonts/googlesans) and [Google Sans Code](https://github.com/googlefonts/googlesans-code).
 
 ## Layout
 
@@ -237,22 +254,23 @@ Applications follow Google's canonical layouts and progressive disclosure instea
 
 - **Single workspace (default):** one centered column (768px) with the primary input, action and inline result in a single vertical flow, like Google Search or a document canvas.
 - **List-detail or supporting pane:** split up to 1152px into at most two panes (a primary content area plus a list or contextual inspector) only when the task compares items or inspects selections. Collapse to a single pane on narrow viewports.
+- **Marketing or product site (1200–1280px):** wide editorial rhythm with alternating full-bleed tonal bands (#FFFFFF, #F8F9FA, #E8F0FE), 80–120px desktop section spacing, concise benefit headlines and focused product visuals.
 - **Progressive disclosure:** keep only the 1–3 controls needed for the main run visible. Tuck advanced parameters, filters and raw diagnostics behind an expansion panel (`<details>`) or overflow menu until requested.
 
 ## Elevation & Depth
 
-Flat. Hierarchy comes from tonal layers (white canvas, light gray panels, light blue containers), 1–2px strokes and typography, not shadows or gradients. Separate related groups with whitespace or a single 1px divider rather than nesting bordered cards inside cards.
+Flat for terminals, diagrams and resting cards. Hierarchy comes from tonal layers (white canvas, off-white surfaces, light gray panels, pale blue washes), hairline strokes and typography rather than heavy shadows or gradients. Permit whisper-soft ambient elevation (`0 1px 3px rgb(60 64 67 / 12%), 0 8px 24px rgb(60 64 67 / 8%)`) strictly on floating web product showcases, scrolled sticky headers and popovers. Separate related groups with whitespace or a single 1px divider rather than nesting bordered cards inside cards.
 
 ## Shapes
 
-Softly rounded rectangles: 8px for small controls, 12px for code blocks and tiles, 16px for cards and illustration frames, pills for buttons and badges. Lines are solid for flows and dashed for anything outside the boundary being described.
+Softly rounded rectangles: 8px for small controls, 12px for code blocks and tiles, 16px for cards and illustration frames, 24px for marketing feature cards and showcase frames, pills for buttons and badges. Lines are solid for flows and dashed for anything outside the boundary being described.
 
 ## Components
 
 Application components keep interaction direct, predictable and low-noise:
 
-- **Buttons and actions:** limit each view to one primary button pill (dark blue fill, white text) for the main action. Subordinate secondary actions with a secondary button (light gray fill, charcoal text) or plain text links. Never place competing primary buttons side by side.
-- **Inputs and forms:** input fields sit on white canvas with a 1px dark gray control border, 8px radius and a 2px medium blue focus ring. Pair every field with a visible label, prefill sensible defaults so the form works immediately, and validate inline (medium red underline and dark red helper text) rather than with popups.
+- **Buttons and actions:** limit each view to one primary button pill (dark blue fill, white text) for the main action. Subordinate secondary actions with a tonal secondary button (pale blue `#E8F0FE` fill, dark blue `#174EA6` text, or a subtle `1px #DADCE0` hairline) or plain text links. Never place competing primary buttons side by side.
+- **Inputs and forms:** input fields sit on white canvas with a 1px dark gray `#595D62` control border (reserved for form inputs, never marketing cards), 8px radius and a 2px medium blue focus ring. Pair every field with a visible label, prefill sensible defaults so the form works immediately, and validate inline (medium red underline and dark red helper text) rather than with popups.
 - **Cards, lists and chips:** card containers group related content with 16px radius and 16–24px padding, and chip elements hold compact filters or attributes on light gray. Separate list rows with whitespace or a 1px gray divider.
 - **Inline states (empty, loading, error, result):** render feedback in place within the workspace. Empty states explain what to do next in one muted sentence or starter example. Errors state the failure and recovery on light red with dark red text. Reserve modal dialogs for destructive confirmations.
 
@@ -281,7 +299,7 @@ Flows and arrows use dark blue. Inline code uses dark blue, and code blocks sit 
 - Do copy approved artwork (logo, banners, wallpapers) unchanged instead of recoloring it.
 - Don't add unrequested application chrome (navigation bars, sidebars, tabs, KPI ribbons, settings drawers, fake user menus or toast spam).
 - Don't nest bordered cards inside cards or place multiple primary buttons in the same view.
-- Don't use gradients, drop shadows, neon, dark backgrounds or generic AI imagery.
+- Don't use heavy drop shadows, neon, dark backgrounds, uniform all-bold headings or generic AI imagery.
 - Don't put readable technical labels or data in generated imagery.
 - Don't add colors outside this palette. Extend a semantic role here first.
 - Don't apply this design to customer work.

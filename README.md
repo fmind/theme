@@ -35,7 +35,7 @@ mindmap
 
 - **Single source of truth**: [DESIGN.md](DESIGN.md) defines color roles, typography, layout, shapes, components, and do's/don'ts.
 - **Native tool ports**: Zero-dependency configs covering terminals, shells, editors, coding agents, docs, diagrams, and recordings.
-- **Accessible light palette**: 15 Google News hex colors plus 5 custom shades with dark text roles, bright accents, and pale surfaces.
+- **Accessible light palette**: 15 Google News hex colors plus 8 custom shades with dark text roles, bright accents, and pale surfaces.
 - **Approved artwork**: Ready-to-use [wallpapers](wallpapers/README.md) and [social banners](banners/README.md) built from bundled Google Sans outlines.
 
 | Code, shell, search and selection                    | Markdown                                        |
@@ -66,28 +66,31 @@ Copy the target file under `themes/<tool>/` directly into your tool configuratio
 
 ![Fmind colors and their roles](screenshots/palette.svg)
 
-| Color        | Hex       | Syntax and text                     | Interface and backgrounds                    |
-| :----------- | :-------- | :---------------------------------- | :------------------------------------------- |
-| White        | `#FFFFFF` | Label text on dark fills            | Main background                              |
-| Light gray   | `#F1F3F4` | —                                   | Panels, cursor line, neutral diffs           |
-| Gray         | `#9AA0A6` | —                                   | Decorative borders and separators            |
-| Dark gray    | `#595D62` | Comments, gutter, secondary text    | Control borders and ANSI bright black        |
-| Charcoal     | `#202124` | Body text, variables, punctuation   | Labels on bright fills, ANSI black and white |
-| Dark blue    | `#174EA6` | Keywords, functions, keys, headings | Navigation, links, and ANSI blue             |
-| Medium blue  | `#4285F4` | —                                   | Cursor and active label fills                |
-| Light blue   | `#D2E3FC` | —                                   | Selections, completions, inactive ribbons    |
-| Dark red     | `#A50E0E` | Errors and deleted text             | Failures, deletions, and ANSI red            |
-| Medium red   | `#EA4335` | —                                   | Cut markers and error underlines             |
-| Light red    | `#FAD2CF` | —                                   | Deletion backgrounds                         |
-| Dark orange  | `#934900` | Numbers, constants, warnings        | Changes, attention, and ANSI yellow          |
-| Orange       | `#E37400` | —                                   | Warning accents                              |
-| Yellow       | `#FBBC04` | —                                   | Active tabs, current match, changed words    |
-| Light yellow | `#FEEFC3` | —                                   | Change backgrounds, ordinary matches         |
-| Dark green   | `#0D652D` | Strings and added text              | Success, additions, executables, ANSI green  |
-| Medium green | `#34A853` | —                                   | Mode labels, copy markers, success accents   |
-| Light green  | `#CEEAD6` | —                                   | Addition backgrounds                         |
-| Purple       | `#681DA8` | Types, builtins, decorators, hints  | Secondary accents and ANSI magenta           |
-| Teal         | `#00636D` | Informational diagnostics           | Information, icons, and ANSI cyan            |
+| Color         | Hex       | Syntax and text                     | Interface and backgrounds                          |
+| :------------ | :-------- | :---------------------------------- | :------------------------------------------------- |
+| White         | `#FFFFFF` | Label text on dark fills            | Main background                                    |
+| Off-white     | `#F8F9FA` | —                                   | Soft web bands, bento containers                   |
+| Light gray    | `#F1F3F4` | —                                   | Panels, cursor line, neutral diffs                 |
+| Hairline gray | `#DADCE0` | —                                   | Quiet web card hairlines and dividers              |
+| Gray          | `#9AA0A6` | —                                   | Decorative borders and separators                  |
+| Dark gray     | `#595D62` | Comments, gutter, secondary text    | Control borders and ANSI bright black              |
+| Charcoal      | `#202124` | Body text, variables, punctuation   | Labels on bright fills, ANSI black and white       |
+| Dark blue     | `#174EA6` | Keywords, functions, keys, headings | Navigation, links, and ANSI blue                   |
+| Medium blue   | `#4285F4` | —                                   | Cursor and active label fills                      |
+| Pale blue     | `#E8F0FE` | —                                   | Hero showcase stages, tonal secondary buttons, CTA |
+| Light blue    | `#D2E3FC` | —                                   | Selections, completions, inactive ribbons          |
+| Dark red      | `#A50E0E` | Errors and deleted text             | Failures, deletions, and ANSI red                  |
+| Medium red    | `#EA4335` | —                                   | Cut markers and error underlines                   |
+| Light red     | `#FAD2CF` | —                                   | Deletion backgrounds                               |
+| Dark orange   | `#934900` | Numbers, constants, warnings        | Changes, attention, and ANSI yellow                |
+| Orange        | `#E37400` | —                                   | Warning accents                                    |
+| Yellow        | `#FBBC04` | —                                   | Active tabs, current match, changed words          |
+| Light yellow  | `#FEEFC3` | —                                   | Change backgrounds, ordinary matches               |
+| Dark green    | `#0D652D` | Strings and added text              | Success, additions, executables, ANSI green        |
+| Medium green  | `#34A853` | —                                   | Mode labels, copy markers, success accents         |
+| Light green   | `#CEEAD6` | —                                   | Addition backgrounds                               |
+| Purple        | `#681DA8` | Types, builtins, decorators, hints  | Secondary accents and ANSI magenta                 |
+| Teal          | `#00636D` | Informational diagnostics           | Information, icons, and ANSI cyan                  |
 
 ### Themes
 

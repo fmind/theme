@@ -425,8 +425,8 @@ func TestPaletteContrastAndCoverage(t *testing.T) {
 		t.Fatal(err)
 	}
 	colors := loadCanonicalColors(t, root)
-	if len(fm.Colors) != 20 || len(colors) != 20 {
-		t.Fatalf("DESIGN.md must define 20 unique colors, got %d entries / %d unique", len(fm.Colors), len(colors))
+	if len(fm.Colors) != 23 || len(colors) != 23 {
+		t.Fatalf("DESIGN.md must define 23 unique colors, got %d entries / %d unique", len(fm.Colors), len(colors))
 	}
 
 	rawPal, err := os.ReadFile(filepath.Join(root, "checks/palette.yaml"))

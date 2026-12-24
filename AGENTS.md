@@ -6,8 +6,8 @@ Keep only three root Markdown files: `AGENTS.md`, `DESIGN.md`, and [README.md](R
 
 ## Principles
 
-- **Keep the palette fixed**: Never add, remove, or change the 15 Google News colors or five custom shades without explicit approval.
-- **Sync palette consumers**: [DESIGN.md](DESIGN.md) owns the 20 canonical hex colors across `checks/palette.yaml`, `README.md`, `screenshots/palette.svg`, `docs/assets/banner.svg`, and `fmind/www` `tests/browser.spec.cjs` (keeping `4.5:1` text contrast and `3:1` control contrast with non-color cues).
+- **Keep the palette fixed**: Never add, remove, or change the 15 Google News colors or eight custom shades without explicit approval.
+- **Sync palette consumers**: [DESIGN.md](DESIGN.md) owns the 23 canonical hex colors across `checks/palette.yaml`, `README.md`, `screenshots/palette.svg`, `docs/assets/banner.svg`, and `fmind/www` `tests/browser.spec.cjs` (keeping `4.5:1` text contrast and `3:1` control contrast with non-color cues).
 - **Change design tokens in `DESIGN.md` only**: Regenerate `themes/css/fmind.css` and `themes/tailwind/fmind.css` via `mise run tokens` instead of hand-editing.
 - **Sync design.md version refs**: When bumping `npm:@google/design.md`, run `mise lock npm:@google/design.md` and update `@google/design.md@<version>` references.
 - **Ship native, focused ports**: Follow [theme-port](.agents/skills/theme-port/SKILL.md) with zero dependencies or build steps, keeping only ports deployed by `fmind/dot`, rendered by a Fmind project, or leading Linux and macOS dev, data, or AI tools.

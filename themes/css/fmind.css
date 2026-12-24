@@ -1,11 +1,14 @@
 :root {
   --fmind-color-canvas: #ffffff;
+  --fmind-color-surface: #f8f9fa;
   --fmind-color-panel: #f1f3f4;
+  --fmind-color-hairline: #dadce0;
   --fmind-color-border: #9aa0a6;
   --fmind-color-muted: #595d62;
   --fmind-color-foreground: #202124;
   --fmind-color-primary: #174ea6;
   --fmind-color-focus: #4285f4;
+  --fmind-color-wash: #e8f0fe;
   --fmind-color-selection: #d2e3fc;
   --fmind-color-error: #a50e0e;
   --fmind-color-error-accent: #ea4335;
@@ -27,9 +30,11 @@
   --fmind-spacing-xl: 32px;
   --fmind-spacing-reading-width: 768px;
   --fmind-spacing-page-width: 1152px;
+  --fmind-spacing-site-width: 1280px;
   --fmind-rounded-md: 8px;
   --fmind-rounded-lg: 12px;
   --fmind-rounded-xl: 16px;
+  --fmind-rounded-2xl: 24px;
   --fmind-rounded-full: 9999px;
 }
 
