@@ -1,13 +1,6 @@
 ---
 name: theme-port
 description: "Add, fix, or remove a Fmind theme port under themes/<app>/, map palette roles to the native format, and verify in the real tool."
-license: MIT
-metadata:
-  kind: task
-  author: Médéric HURIER (Fmind)
-  source: github.com/fmind/theme/tree/main/.agents/skills/theme-port
-  created: "2026-11-09"
-  updated: "2026-12-07"
 ---
 
 # Theme Port
@@ -16,19 +9,71 @@ Add, fix, rename, or remove native ports under `themes/<app>/` while keeping pal
 
 ## Workflow
 
-1. **Decide scope**: apply `Native, focused ports` in `AGENTS.md`. An app that loads an existing port's file becomes a section of that port's README, not a new folder.
-1. **Read the upstream format**: open primary documentation or loader source and check the installed tool version; never write keys from memory. Link the pages read on the README `Format:` line.
-1. **Map roles, not colors**: take syntax and ANSI text roles from `checks/palette.yaml` and canonical colors, surfaces, components, and chart series order from `DESIGN.md`. Reference ports: `themes/nvim/colors/fmind.lua` (syntax), `themes/ghostty/fmind` (16 ANSI slots), and `themes/pygments/fmind.py` (token highlighters). Dark shades carry text; bright shades (`#4285F4`, `#EA4335`, `#FBBC04`, `#34A853`, `#E37400`) are fills, cursors, and markers only; `#9AA0A6` never carries text. Keep text upright; bold marks keywords, tags, headings, and named constants (`True`, `None`), while numbers stay regular. When a tool accepts only ANSI names, delegate to the terminal palette (as in `themes/duckdb/`).
-1. **Write native files only**: ship zero dependencies, lockfiles, or build steps. `themes/<app>/README.md` starts with `# Fmind for <App>`, includes `Files:` (linking every shipped file), `Format:` (upstream docs URL), and `## Installation` with the full destination path (optionally adding a brief `Tested with <Tool> <version>` line). Add the app alphabetically to its category in `README.md`.
-1. **Verify in an isolated config**: load the file in the real tool, inspect rendered output (images for diagrams/pages; PTY color checks for terminal tools), and report the tested tool version plus what the tool loaded vs only parsed. Never run `mise` with `HOME` overridden (it reinstalls every tool there): resolve the binary with `mise which <tool>`, then run with `env -i HOME=<scratch>`.
-1. **Refresh derived files & gate**: on Linux, run `mise -C screenshots install && mise run screenshots` after edits to any screenshot-trigger port (`bat`, `fish`, `nvim`, `vhs`, `zellij`, per `screenshots/capture.py`); run `mise run tokens` after `DESIGN.md` token edits; finish with `mise run format && mise run all`.
+### 1. Decide scope
+
+- Apply the port scope rules in `AGENTS.md`.
+- Document an app that loads an existing port's file as a section of that port's README rather than creating a new folder.
+- Avoid adding new single-key preference-snippet ports, and document trivial defaults in terminal-delegation notes instead.
+
+### 2. Read the upstream format
+
+- Open primary documentation or loader source and check the installed tool version before writing keys.
+- Never write keys from memory.
+- Link every page read on the port README `Format:` line.
+
+### 3. Map roles, not colors
+
+- Take syntax and ANSI text roles from `checks/palette.yaml` and surfaces, components, and chart series order from `DESIGN.md`.
+- Reference `themes/nvim/colors/fmind.lua` for syntax, `themes/ghostty/fmind` for 16 ANSI slots, and `themes/pygments/fmind.py` for token highlighters.
+- Dark shades carry text, bright shades `#4285F4`, `#EA4335`, `#FBBC04`, `#34A853`, and `#E37400` stay fills or markers, and `#9AA0A6` never carries text.
+- Keep text upright, use bold for keywords, tags, headings, and named constants like `True` and `None`, and keep numbers regular.
+- Delegate to the terminal palette when a tool accepts only ANSI names, as in `themes/duckdb/`.
+
+### 4. Write native files only
+
+- Ship zero dependencies, lockfiles, or build steps.
+- Start `themes/<app>/README.md` with `# Fmind for <App>`, include `Files:` linking every shipped file, include `Format:` with an upstream HTTPS link, and add `## Installation` with the full destination path.
+- Optionally add a brief `Tested with <Tool> <version>` line.
+- Add the app alphabetically to its category in `README.md`.
+
+### 5. Verify in an isolated config
+
+- Load the file in the real tool and inspect rendered output with images for diagrams or pages and PTY color checks for terminal tools.
+- Report the tested tool version plus what the tool loaded versus only parsed.
+- Never run `mise` with `HOME` overridden because it reinstalls every tool there.
+
+```bash
+BIN="$(mise which <tool>)"
+env -i HOME=<scratch> "$BIN"
+```
+
+### 6. Refresh derived files and gate
+
+- On Linux, refresh terminal screenshots after editing `bat`, `fish`, `nvim`, `vhs`, or `zellij`.
+- Run `mise run tokens` after editing `DESIGN.md` tokens.
+- Finish with formatting and the offline repository gate.
+
+```bash
+mise -C screenshots install && mise run screenshots
+mise run tokens
+mise run format && mise run all
+```
 
 ## Remove or Rename a Port
 
-1. Delete or move `themes/<app>/`, update its `README.md` category, and note the breaking removal or rename in the next GitHub Release.
-1. Find references via `git grep -n "themes/<app>"` (including `screenshots/capture.py`).
+### 1. Update files and references
+
+- Delete or move `themes/<app>/` and update its `README.md` category.
+- Note the breaking removal or rename in the next GitHub Release.
+- Search all references before committing.
+
+```bash
+git grep -n "themes/<app>"
+```
 
 ## Gotchas
 
-- **`fmind/dot` pins paths by commit and SHA-256**: `.chezmoiexternal.toml.tmpl` and `dot/dot_tasks/theme_pin.py` pin deployed theme files; tell the owner before removing or renaming any pinned path so `fmind/dot` updates together.
-- **Keep native files unformatted**: `dprint` and `ruff` intentionally exclude `themes/`; format edits manually to match the upstream tool's style.
+### Downstream pins in fmind/dot
+
+- **Pinned paths and inline copies**: `.chezmoiexternal.toml.tmpl` and `dot/cmd/dot-tasks/internal/tasks/theme_pin.go` pin deployed theme files by commit and SHA-256 and validate copied blocks in `themes/ripgrep/fmind.ripgreprc` and `themes/starship/fmind.toml`.
+- **Coordinate breaking changes**: Notify the owner before removing, renaming, or changing the format of any pinned path so `fmind/dot` updates together.

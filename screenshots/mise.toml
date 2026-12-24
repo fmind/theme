@@ -11,9 +11,17 @@ locked = true
 
 [tools]
 bat = "0.27.0"
-ffmpeg = "9.1.0"
 fish = "4.9.3"
 neovim = "0.13.0"
 ttyd = "1.7.7"
 vhs = "2.0.0"
 zellij = "0.46.1"
+
+[tools."github:BtbN/FFmpeg-Builds"]
+version = "autobuild-2026-12-20-12-53"
+strip_components = 1
+bin_path = "bin"
+
+[tools."github:BtbN/FFmpeg-Builds".platforms]
+linux-arm64 = { asset_pattern = "*linuxarm64-lgpl.tar.xz" }
+linux-x64 = { asset_pattern = "*linux64-lgpl.tar.xz" }

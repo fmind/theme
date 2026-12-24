@@ -1,6 +1,10 @@
 # Fmind social banners
 
-Upload the PNG; use the generated SVG for scalable viewing. Each layout preserves the logo on the left of the website and tagline. X, Bluesky, Mastodon and LinkedIn layouts leave extra space at the left for a profile photo; X, Bluesky and Mastodon share one 1500 × 500 export.
+Upload the PNG, and use the generated SVG for scalable viewing.
+
+Each layout preserves the logo on the left of the website and tagline.
+
+X, Bluesky, Mastodon, and LinkedIn layouts leave extra space at the left for a profile photo, and X, Bluesky, and Mastodon share one 1500 × 500 export.
 
 | Platform | Pixels      | Download                   | Scalable                   |
 | -------- | ----------- | -------------------------- | -------------------------- |
@@ -13,6 +17,8 @@ Upload the PNG; use the generated SVG for scalable viewing. Each layout preserve
 
 ## Sizing and crop checks
 
-The YouTube composition fits its central mobile safe area; Reddit keeps a smaller composition inside a shallow central crop. Check the upload preview on desktop and mobile before saving; responsive crops and overlays remain unverified, and Reddit community guidance does not establish personal-profile compatibility.
+The YouTube composition fits its central mobile safe area, while Reddit keeps a smaller composition inside a shallow central crop.
 
-For fidelity notes, platform sources, crop previews and regeneration, see [artwork sources and crop checks](../artworks/README.md#crop-evidence-and-limits) or [preview all artwork](../artworks/previews/all-variants.png).
+Check the upload preview on desktop and mobile before saving because responsive crops and overlays remain unverified, and Reddit community guidance does not establish personal-profile compatibility.
+
+For fidelity notes, platform sources, crop previews, and regeneration, see [artwork sources and crop checks](../artworks/README.md#crop-evidence-and-limits) or [preview all artwork](../artworks/previews/all-variants.png).

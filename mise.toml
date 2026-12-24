@@ -4,204 +4,147 @@
 # Fail early on a mise older than the one CI enforces.
 min_version = "2026.12.12"
 
-# Verify the signatures that mise.lock records (cosign, GitHub attestations), as CI does by
-# default; this overrides a global opt-out so a full `mise lock` works on every machine.
 [settings]
-aqua.cosign = true
-github_attestations = true
 lockfile = true
 lockfile_platforms = ["linux-arm64", "linux-x64", "macos-arm64"]
+locked_require_checksum = true
 # 48h supply-chain cooldown; temporarily set "0d" only when patching a fresh CVE.
 minimum_release_age = "2d"
+task.quiet = true
+task.run_auto_install = false
 
 [tool_config]
 # Enforce locked installs locally and in CI (overrides global locked_scopes = ["global"]).
 locked = true
 
-[settings.task]
-run_auto_install = false
-# Preserve child output; MISE_TASK_QUIET=false restores execution messages.
-quiet = true
+[task_config]
+dir = "{{config_root}}"
+shell = "sh -c"
+
+[vars]
+govulncheck_version = "v1.11.0"
+theme_ops = ".cache/theme-ops"
 
 [env]
-TRIVY_CONFIG = "trivy.yaml"
+GOTOOLCHAIN = "local"
 TRIVY_NO_PROGRESS = "true"
 
 [tools]
+arbitre = "3.1.0"
 betterleaks = "2.0.3"
-dprint = "0.66.3"
-arbitre = "3.0.0"
-lefthook = "2.3.2"
+dprint = "0.67.1"
+go = "1.27.5"
+golangci-lint = "2.16.0"
+gotestsum = "1.13.0"
+lefthook = "2.3.3"
+lychee = "0.24.2"
 # Node.js runs the design.md linter; mise locks its npm dependencies under .mise/locks/.
 node = "26.15.0"
 "npm:@google/design.md" = "0.4.0"
-python = "3.15.3"
+# Lints themes/**/*.sh and is used implicitly by arbitre to lint workflow run scripts.
 shellcheck = "0.12.0"
+# Scans .mise/locks/npm-google-design-md/*/aube-lock.yaml in secure and security.yml.
 trivy = "0.77.0"
-uv = "0.13.13"
 
-[task_config]
-dir = "{{config_root}}"
+[tools."github:linebender/resvg"]
+version = "0.51.0"
+
+[tools."github:linebender/resvg".platforms]
+linux-arm64 = { asset_pattern = "resvg-linux-aarch64.tar.gz" }
+linux-x64 = { asset_pattern = "resvg-linux-x86_64.tar.gz" }
+macos-arm64 = { asset_pattern = "resvg-macos-aarch64.zip" }
 
 [tasks.all]
-description = "Validate themes, documentation and artwork"
-run = ["mise run check", "mise run test"]
+description = "Run offline checks, tests, and build"
+run = [{ task = "check" }, { task = "test" }, { task = "build" }]
 
 [tasks.artwork]
-description = "Regenerate branding SVGs, PNGs, previews and manifest from bundled assets"
-dir = "{{config_root}}/artworks"
-run = "mise exec -- uv run --locked python generate.py"
+description = "Regenerate branding SVGs, PNGs, previews, and manifest from bundled assets"
+depends = ["build:ops"]
+run = "{{vars.theme_ops}} artwork"
+
+[tasks.build]
+description = "Compile all Go packages"
+env = { CGO_ENABLED = "0" }
+run = "go build -trimpath ./..."
+
+[tasks."build:ops"]
+description = "Build cached theme-ops helper binary"
+hide = true
+sources = ["cmd/theme-ops/**/*.go", "internal/**/*.go", "go.mod", "go.sum"]
+outputs = [".cache/theme-ops"]
+run = "mkdir -p .cache && go build -o {{vars.theme_ops}} ./cmd/theme-ops"
 
 [tasks.check]
-description = "Run all static checks in parallel"
-depends = ["check:local", "check:network"]
-
-[tasks."check:local"]
-description = "Run the static checks that need no network"
-depends = [
-  "check:actions",
-  "check:design",
-  "check:format",
-  "check:leaks",
-  "check:lint",
-  "check:shell",
-  "check:tasks",
-  "check:types",
-]
-
-[tasks."check:network"]
-description = "Run the checks that download vulnerability data"
-depends = ["check:vuln"]
-
-[tasks."check:actions"]
-description = "Lint and audit GitHub Actions workflows and Dependabot offline (arbitre)"
-run = "arbitre --strict-exit"
-
-[tasks."check:actions:online"]
-description = "Audit GitHub Actions workflows online (arbitre)"
-run = "arbitre --online=strict --strict-exit"
-
-[tasks."check:design"]
-description = "Lint DESIGN.md structure, token references and WCAG contrast, and compare the generated token files (design.md)"
-run = "uv run --locked python checks/design.py"
-
-[tasks."check:format"]
-description = "Check documentation, configuration, Python formatting, and lockfiles without writing"
+description = "Run all offline static checks"
+depends = ["build:ops"]
+output = "summary"
+env = { MISE_LOCKED_SCOPES = "project" }
 run = [
-  "uv run --locked validate-pyproject pyproject.toml",
+  "golangci-lint config verify",
+  "golangci-lint fmt --diff",
+  "golangci-lint run ./...",
+  "go mod tidy -diff",
+  "go mod verify",
+  "{{vars.theme_ops}} design",
   "dprint check",
-  "uv run --locked ruff format --check .",
-  "uv lock --check",
-]
-
-[tasks."check:leaks"]
-description = "Scan working-tree files, including untracked files, for leaked secrets"
-run = [
+  "lychee --offline --include-fragments --no-progress --exclude-path screenshots/samples --extensions md .",
+  "find . \\( -name .git -o -name .cache -o -name .mise \\) -prune -o -name '*.sh' -exec shellcheck --norc {} +",
+  "mise tasks validate",
+  "mise lock --check",
+  "mise -C screenshots lock --check",
+  "lefthook validate",
+  "arbitre --strict-exit",
   "betterleaks config check --config .betterleaks.toml",
   "betterleaks fs . --config .betterleaks.toml --redact=100 --no-banner",
 ]
 
-[tasks."check:leaks:staged"]
-description = "Scan staged Git changes for leaked secrets"
-run = "bash -euo pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | betterleaks stdin --git-diff --config .betterleaks.toml --redact=100 --no-banner'"
-
-[tasks."check:leaks:full"]
-description = "Scan the complete Git history (weekly in security.yml; needs a full clone)"
-run = "betterleaks git --config .betterleaks.toml --redact=100 --no-banner"
-
-[tasks."check:lint"]
-description = "Lint Python sources (ruff)"
-run = "uv run --locked ruff check ."
-
-[tasks."check:shell"]
-description = "Lint shell theme scripts (shellcheck)"
-# --norc keeps results independent of a personal shellcheckrc. `find` reads the working tree,
-# so untracked scripts are linted and deleted ones are skipped before they are staged.
-run = "find . \\( -name .git -o -name .venv -o -name .mise \\) -prune -o -name '*.sh' -exec shellcheck --norc {} +"
-
-[tasks."check:tasks"]
-description = "Validate repository task, lockfile, and Git hook definitions"
-env = { MISE_LOCKED_SCOPES = "project" }
-output = "summary"
-run = [
-  "mise tasks validate",
-  "mise lock --check",
-  "mise -C artworks lock --check",
-  "mise -C screenshots lock --check",
-  "lefthook validate",
-]
-
-[tasks."check:types"]
-description = "Type-check Python sources (ty)"
-run = "uv run --locked ty check checks artworks/generate.py screenshots/capture.py"
-
-[tasks."check:vuln"]
-description = "Audit Python, npm, and mise locks with OSV and Trivy (requires network access)"
-output = "summary"
-run = [
-  "uv audit --preview-features audit-command --locked",
-  '''
-python3 - <<'PY'
-import json, subprocess, sys
-fixed = []
-for d in (".", "artworks", "screenshots"):
-    r = subprocess.run(["mise", "-C", d, "audit", "--no-global", "--json"], capture_output=True, text=True)
-    if r.returncode not in (0, 1):
-        sys.exit(f"mise audit {d}: exit {r.returncode}: {r.stderr.strip()}")
-    try:
-        data = json.loads(r.stdout)
-    except json.JSONDecodeError as exc:
-        sys.exit(f"mise audit {d}: invalid JSON: {exc}")
-    vulns = data.get("vulnerabilities")
-    if not isinstance(vulns, list):
-        sys.exit(f"mise audit {d}: missing vulnerabilities list")
-    for v in vulns:
-        label = f"{d}: {v.get('tool')} {v.get('version')} {v.get('id')}"
-        if v.get("fixed"):
-            fixed.append(f"{label} fixed in {v['fixed']}")
-        else:
-            print(f"warn: {label} (unfixed)", file=sys.stderr)
-if fixed:
-    print("\n".join(f"fail: {item}" for item in fixed), file=sys.stderr)
-    sys.exit(1)
-PY
-''',
-  "trivy --quiet --config trivy.yaml fs .",
-]
-
 [tasks.clean]
-description = "Remove local tool caches"
-run = "rm -rf .ruff_cache .ty_cache"
+description = "Remove build artifacts and temporary coverage files"
+run = "rm -rf .cache coverage.out"
 
 [tasks.format]
-description = "Format Python with Ruff and documentation and configuration with dprint"
+description = "Format Go sources, docs, and config files"
 run = [
+  "golangci-lint fmt",
   "dprint fmt --allow-no-files",
-  "uv run --locked ruff check --select=I --fix .",
-  "uv run --locked ruff format .",
 ]
 
 [tasks.install]
-description = "Install validation dependencies, refusing known malware, and Git hooks"
-run = [
-  "UV_MALWARE_CHECK=1 uv sync --locked --preview-features malware-check",
-  "lefthook install",
-]
+description = "Download Go modules and install Git hooks"
+run = ["go mod download", "lefthook install"]
 
 [tasks.screenshots]
-description = "Record the two terminal screenshots from synthetic inputs (Linux; requires Fontconfig, Chromium and GoogleSansCode Nerd Font Mono)"
+description = "Record the two terminal screenshots from synthetic inputs (Linux; requires Fontconfig, Chromium, and GoogleSansCode Nerd Font Mono)"
 dir = "{{config_root}}/screenshots"
-run = "mise exec -- python3 capture.py"
+depends = ["build:ops"]
+run = "mise exec -- {{config_root}}/{{vars.theme_ops}} screenshots"
+
+[tasks.secure]
+description = "Audit Go, npm, mise locks, workflows, and external links online (weekly in security.yml)"
+depends = ["build:ops"]
+run = [
+  { task = "vuln" },
+  "{{vars.theme_ops}} audit-mise",
+  "trivy --quiet --config trivy.yaml fs .",
+  "arbitre --online=strict --strict-exit",
+  "lychee --include-fragments --no-progress --exclude-path screenshots/samples --exclude '^https://(help\\.x\\.com/|support\\.reddithelp\\.com/|www\\.gnu\\.org/software/(coreutils|grep)/)' --max-concurrency 8 --retry-wait-time 2 --timeout 15 --max-retries 2 --extensions md .",
+]
+
+[tasks.test]
+description = "Run the offline test suite with the race detector"
+env.TZ = "UTC"
+run = "gotestsum --format pkgname --format-hide-empty-pkg -- -race -count=1 -shuffle=on ./..."
 
 [tasks.tokens]
 description = "Regenerate the CSS and Tailwind token files from DESIGN.md"
-run = "uv run --locked python checks/design.py --write"
-
-[tasks.test]
-description = "Check the palette, theme syntax, colors, versions and format citations, documentation links and artwork"
-env.TZ = "UTC"
-run = "uv run --locked python -W error -m unittest discover -s checks -q"
+depends = ["build:ops"]
+run = "{{vars.theme_ops}} design --write"
 
 [tasks.upgrade]
-description = "Upgrade Python dependencies within constraints, refusing known malware"
-run = "UV_MALWARE_CHECK=1 uv sync --upgrade --preview-features malware-check"
+description = "Upgrade Go dependencies within compatible majors and tidy go.mod"
+run = ["go get -u ./...", "go mod tidy"]
+
+[tasks.vuln]
+description = "Scan Go dependencies and stdlib for known vulnerabilities (requires network)"
+run = "go run golang.org/x/vuln/cmd/govulncheck@{{vars.govulncheck_version}} ./..."

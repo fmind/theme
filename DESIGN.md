@@ -211,33 +211,33 @@ The palette is the 15 Google News colors plus five custom shades (white, dark gr
 
 - **White (#FFFFFF, canvas):** the main background and label text on dark fills.
 - **Light gray (#F1F3F4, panel):** groups, panels, code blocks and neutral surfaces.
-- **Gray (#9AA0A6, border):** decorative boundaries and separators; never small text.
+- **Gray (#9AA0A6, border):** decorative boundaries and separators, never small text.
 - **Dark gray (#595D62, muted):** secondary text, comments and essential control borders.
 - **Charcoal (#202124, foreground):** body text, variables and punctuation.
 - **Dark blue (#174EA6, primary):** headings, links, keywords, calls and the logo frame. The single brand accent.
 - **Medium blue (#4285F4, focus):** cursors, active controls and focus rings.
 - **Light blue (#D2E3FC, selection):** selected rows and primary containers.
 - **Error (dark red #A50E0E, medium red #EA4335, light red #FAD2CF):** error text, markers and underlines, removed or failed regions.
-- **Warning (dark orange #934900, orange #E37400, yellow #FBBC04, light yellow #FEEFC3):** warning text, numbers and constants; attention fills; active tabs and current matches; changed or caution regions.
-- **Success (dark green #0D652D, medium green #34A853, light green #CEEAD6):** strings, success text and additions; success markers; added regions and actor nodes.
+- **Warning (dark orange #934900, orange #E37400, yellow #FBBC04, light yellow #FEEFC3):** warning text, numbers and constants, attention fills, active tabs and current matches, and changed or caution regions.
+- **Success (dark green #0D652D, medium green #34A853, light green #CEEAD6):** strings, success text and additions, success markers, and added regions and actor nodes.
 - **Purple (#681DA8, type):** types, builtins, hint diagnostics and secondary emphasis.
 - **Teal (#00636D, information):** informational text and diagnostics.
 
 ## Typography
 
-Google Sans carries headings and body text; Google Sans Code carries code, commands, paths and protocol fields. Terminals use GoogleSansCode Nerd Font Mono. Use only regular (400), semibold (600) and bold (700), with real bold and italic faces; never synthesize slanting or weight.
+Google Sans carries headings and body text, and Google Sans Code carries code, commands, paths and protocol fields. Terminals use GoogleSansCode Nerd Font Mono. Use only regular (400), semibold (600) and bold (700), with real bold and italic faces. Never synthesize slanting or weight.
 
-Headlines are bold dark charcoal or dark blue. Body text is regular charcoal with relaxed leading. Labels are small semibold sentence case in dark gray with normal tracking; never set labels in all caps or letter-space them. Bundle the static TTF faces with their OFL notices in standalone deliverables and verify they load before export: [Google Sans](https://github.com/googlefonts/googlesans) and [Google Sans Code](https://github.com/googlefonts/googlesans-code).
+Headlines are bold dark charcoal or dark blue. Body text is regular charcoal with relaxed leading. Labels are small semibold sentence case in dark gray with normal tracking. Never set labels in all caps or letter-space them. Bundle the static TTF faces with their OFL notices in standalone deliverables and verify they load before export: [Google Sans](https://github.com/googlefonts/googlesans) and [Google Sans Code](https://github.com/googlefonts/googlesans-code).
 
 ## Layout
 
-Generous whitespace on a 4px unit, with 8px steps between items and 24–32px margins. Long-form reading and focused single-purpose tools stay within 768px; wider data or multi-pane pages stay within 1152px. One job per view, one idea per slide, one thesis per diagram, one concept per illustration.
+Generous whitespace on a 4px unit, with 8px steps between items and 24–32px margins. Long-form reading and focused single-purpose tools stay within 768px, while wider data or multi-pane pages stay within 1152px. One job per view, one idea per slide, one thesis per diagram, one concept per illustration.
 
 Applications follow Google's canonical layouts and progressive disclosure instead of dense dashboards:
 
 - **Single workspace (default):** one centered column (768px) with the primary input, action and inline result in a single vertical flow, like Google Search or a document canvas.
-- **List-detail or supporting pane:** split up to 1152px into at most two panes (a primary content area plus a list or contextual inspector) only when the task compares items or inspects selections; collapse to a single pane on narrow viewports.
-- **Progressive disclosure:** keep only the 1–3 controls needed for the main run visible; tuck advanced parameters, filters and raw diagnostics behind an expansion panel (`<details>`) or overflow menu until requested.
+- **List-detail or supporting pane:** split up to 1152px into at most two panes (a primary content area plus a list or contextual inspector) only when the task compares items or inspects selections. Collapse to a single pane on narrow viewports.
+- **Progressive disclosure:** keep only the 1–3 controls needed for the main run visible. Tuck advanced parameters, filters and raw diagnostics behind an expansion panel (`<details>`) or overflow menu until requested.
 
 ## Elevation & Depth
 
@@ -251,24 +251,24 @@ Softly rounded rectangles: 8px for small controls, 12px for code blocks and tile
 
 Application components keep interaction direct, predictable and low-noise:
 
-- **Buttons and actions:** limit each view to one primary button pill (dark blue fill, white text) for the main action. Subordinate secondary actions with a secondary button (light gray fill, charcoal text) or plain text links; never place competing primary buttons side by side.
+- **Buttons and actions:** limit each view to one primary button pill (dark blue fill, white text) for the main action. Subordinate secondary actions with a secondary button (light gray fill, charcoal text) or plain text links. Never place competing primary buttons side by side.
 - **Inputs and forms:** input fields sit on white canvas with a 1px dark gray control border, 8px radius and a 2px medium blue focus ring. Pair every field with a visible label, prefill sensible defaults so the form works immediately, and validate inline (medium red underline and dark red helper text) rather than with popups.
-- **Cards, lists and chips:** card containers group related content with 16px radius and 16–24px padding; chip elements hold compact filters or attributes on light gray. Separate list rows with whitespace or a 1px gray divider.
-- **Inline states (empty, loading, error, result):** render feedback in place within the workspace. Empty states explain what to do next in one muted sentence or starter example; errors state the failure and recovery on light red with dark red text; reserve modal dialogs for destructive confirmations.
+- **Cards, lists and chips:** card containers group related content with 16px radius and 16–24px padding, and chip elements hold compact filters or attributes on light gray. Separate list rows with whitespace or a 1px gray divider.
+- **Inline states (empty, loading, error, result):** render feedback in place within the workspace. Empty states explain what to do next in one muted sentence or starter example. Errors state the failure and recovery on light red with dark red text. Reserve modal dialogs for destructive confirmations.
 
-Diagram components carry fixed meanings; reinforce each with a label, shape or line style rather than color alone.
+Diagram components carry fixed meanings. Reinforce each with a label, shape or line style rather than color alone.
 
-- **diagram-group:** a labelled boundary holding other shapes (platform, layer, zone); gray stroke, the quietest fill.
-- **diagram-container:** a major building block the text names; dark blue 2px stroke.
-- **diagram-component:** a leaf part inside a container; gray stroke, neutral on purpose.
-- **diagram-actor:** a human or calling system where the flow enters; dark green 2px stroke.
-- **diagram-external:** something outside the described boundary; gray dashed stroke. A rejected alternative is an external whose label says so.
-- **diagram-step:** one numbered stage of a sequence; dark orange stroke.
-- **diagram-terminal:** where a flow starts or stops; solid charcoal box with its label inside.
+- **diagram-group:** a labelled boundary holding other shapes (platform, layer, zone), with a gray stroke and the quietest fill.
+- **diagram-container:** a major building block the text names, with a dark blue 2px stroke.
+- **diagram-component:** a leaf part inside a container, with a gray stroke, neutral on purpose.
+- **diagram-actor:** a human or calling system where the flow enters, with a dark green 2px stroke.
+- **diagram-external:** something outside the described boundary, with a gray dashed stroke. A rejected alternative is an external whose label says so.
+- **diagram-step:** one numbered stage of a sequence, with a dark orange stroke.
+- **diagram-terminal:** where a flow starts or stops, as a solid charcoal box with its label inside.
 
-Charts order categorical series dark blue, teal, dark orange, purple, dark green, dark red: neutral hues come first, so green and red keep their success and error meaning. Past six series, group or facet instead of adding colors. Label series directly or vary dash and marker so color is never the only cue; axes and tick labels are dark gray and gridlines gray.
+Charts order categorical series dark blue, teal, dark orange, purple, dark green, dark red: neutral hues come first, so green and red keep their success and error meaning. Past six series, group or facet instead of adding colors. Label series directly or vary dash and marker so color is never the only cue. Axes and tick labels are dark gray and gridlines gray.
 
-Flows and arrows use dark blue. Inline code uses dark blue; code blocks sit on light gray. Status badges put white text on the dark shade of their role. Medium blue and medium red never carry text: they mark cursors, focus and error underlines. Current matches and active tabs use yellow, ordinary matches light yellow, and diffs the pale surface of their role.
+Flows and arrows use dark blue. Inline code uses dark blue, and code blocks sit on light gray. Status badges put white text on the dark shade of their role. Medium blue and medium red never carry text: they mark cursors, focus and error underlines. Current matches and active tabs use yellow, ordinary matches light yellow, and diffs the pale surface of their role.
 
 ## Do's and Don'ts
 
@@ -283,5 +283,5 @@ Flows and arrows use dark blue. Inline code uses dark blue; code blocks sit on l
 - Don't nest bordered cards inside cards or place multiple primary buttons in the same view.
 - Don't use gradients, drop shadows, neon, dark backgrounds or generic AI imagery.
 - Don't put readable technical labels or data in generated imagery.
-- Don't add colors outside this palette; extend a semantic role here first.
+- Don't add colors outside this palette. Extend a semantic role here first.
 - Don't apply this design to customer work.

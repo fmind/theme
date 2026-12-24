@@ -4,30 +4,32 @@
 minVersion = "2.0.0"
 
 prefilter = '''
-(attributes["git.sha"] ?? "") == "" && matchesAny(attributes["path"] ?? "", [
-  `^(?:\./)?(?:\.git|\.venv|\.cache|\.pytest_cache|\.ruff_cache|\.ty_cache|\.mise)(?:/|$)`,
+!("git.sha" in attributes) && startsWithAny(trimPrefix(attributes["path"], "./"), [
+  ".cache/theme-ops",
+  ".git/",
+  "dist/",
 ])
 '''
 
 filter = '''
-(
-  (attributes["path"] ?? "") matches `(?:^|/)mise\.lock$`
-  && finding.rule_id == "generic-api-key"
-  && finding.line contains "libpciaccess-0.19-"
-  && (
-    (attributes["git.sha"] ?? "") == ""
-    || attributes["git.sha"] in [
+"git.sha" in attributes && (
+  (
+    attributes["path"] matches `(?:^|/)mise\.lock$`
+    && finding.rule_id == "generic-api-key"
+    && finding.line contains "libpciaccess-0.19-"
+    && attributes["git.sha"] in [
       "269dc2f84119a2cdd04c42b35d36472672a4b7bc",
+      "349407db6e7f9e1eceb8a021d9b2ac2a6d3d31c9",
       "337676d5505ee59e5133eba549609edfd480f7a5",
       "727497c9344a958a91774d256943805fd8e396c0",
       "dbfa68666bc68a2af1d8ebe862c2fe20cd9fb240",
     ]
+  ) || (
+    attributes["git.sha"] == "8c6d24bdb4ccd3a845f95380a33156d2b431691a"
+    && attributes["path"] == "themes/gtk/kde/plasma/look-and-feel/Fmind/contents/lockscreen/LockScreen.qml"
+    && finding.rule_id == "generic-password"
+    && finding.line contains "TextInput.Password"
   )
-) || (
-  attributes["git.sha"] == "8c6d24bdb4ccd3a845f95380a33156d2b431691a"
-  && attributes["path"] == "themes/gtk/kde/plasma/look-and-feel/Fmind/contents/lockscreen/LockScreen.qml"
-  && finding.rule_id == "generic-password"
-  && finding.line contains "TextInput.Password"
 )
 '''
 

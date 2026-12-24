@@ -2,22 +2,6 @@
   "$schema": "https://dprint.dev/schemas/v0.json",
   // Docs: https://dprint.dev/config/
   "lineWidth": 120,
-  "includes": [
-    "/.betterleaks.toml",
-    "/*.json",
-    "/*.md",
-    "/*.toml",
-    "/*.yaml",
-    "/*.yml",
-    "/.agents/**/*.md",
-    "/.github/**/*.{yaml,yml}",
-    "/artworks/README.md",
-    "/artworks/mise.toml",
-    "/banners/README.md",
-    "/checks/*.yaml",
-    "/screenshots/mise.toml",
-    "/wallpapers/README.md"
-  ],
   "excludes": [
     "themes/**",
     "screenshots/samples/**",

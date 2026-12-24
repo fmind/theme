@@ -1,7 +1,8 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 # Docs: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
 name: Security
-# Push CI scans only the working tree, so a secret committed earlier and later
-# removed would never be seen again. This is the full-history counterpart.
+# Push CI runs strictly offline and scans only the working tree; this weekly scan
+# audits full Git history, locked dependencies, workflows, and external links.
 on:
   schedule:
     - cron: "17 3 * * 1"
@@ -14,8 +15,8 @@ concurrency:
   group: security
   cancel-in-progress: true
 env:
+  GOTOOLCHAIN: local
   MISE_LOCKED: "1"
-  UV_LOCKED: "1"
 jobs:
   scan:
     name: Full-history and dependency scan
@@ -32,19 +33,28 @@ jobs:
           persist-credentials: false
       - name: Install mise and security tools
         id: setup
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           min_version: "2026.12.12"
           minimum_release_age: 2d
-          install_args: --locked -- arbitre betterleaks python shellcheck trivy uv
+          install_args: --locked -- arbitre betterleaks go lychee shellcheck trivy
           cache: false
       - name: Scan complete Git history
-        run: mise run check:leaks:full
-      - name: Audit locked dependencies
+        run: betterleaks git --config .betterleaks.toml --redact=100 --no-banner
+      - name: Audit Go vulnerabilities
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
-        run: mise run check:network
+        run: mise run vuln
+      - name: Audit mise lockfiles
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
+        run: go run ./cmd/theme-ops audit-mise
+      - name: Scan npm lockfile with Trivy
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
+        run: trivy --quiet --config trivy.yaml fs .
       - name: Audit workflows online
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: mise run check:actions:online
+        run: arbitre --online=strict --strict-exit
+      - name: Audit documentation links online
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
+        run: lychee --include-fragments --no-progress --exclude-path screenshots/samples --exclude '^https://(help\.x\.com/|support\.reddithelp\.com/|www\.gnu\.org/software/(coreutils|grep)/)' --max-concurrency 8 --retry-wait-time 2 --timeout 15 --max-retries 2 --extensions md .

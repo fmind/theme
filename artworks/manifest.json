@@ -11,13 +11,13 @@
       "width": 3840,
       "height": 2160,
       "panel": [
-        384.0,
+        384,
         665.8672032193159,
-        3072.0,
+        3072,
         828.2655935613682
       ],
-      "bytes": 249671,
-      "sha256": "7deb08335ac63047df01888ec9b43e935e97d6bf5a925d9b8ffba91317fac771"
+      "bytes": 221192,
+      "sha256": "4bc4af373d4d601988f8986cdc6f93cfca66dfc8b40f34c76a3a8efc330ece79"
     },
     {
       "file": "wallpapers/fmind-laptop-16x10.png",
@@ -25,13 +25,13 @@
       "width": 2560,
       "height": 1600,
       "panel": [
-        256.0,
+        256,
         523.9114688128773,
-        2048.0,
+        2048,
         552.1770623742456
       ],
-      "bytes": 140446,
-      "sha256": "adfe21100bcdd4de5340003b502d970e51910b9d2ab55d0ce49a1b97b3341a93"
+      "bytes": 124639,
+      "sha256": "95ee52723c66c972c64d31be442f9034d048837f26dff6148eff398834f09541"
     },
     {
       "file": "wallpapers/fmind-ultrawide-21x9.png",
@@ -39,13 +39,13 @@
       "width": 3360,
       "height": 1440,
       "panel": [
-        437.0,
+        437,
         384.86519114688133,
-        2486.0,
+        2486,
         670.2696177062373
       ],
-      "bytes": 178458,
-      "sha256": "6379c7ddfe35d6f799d03a4a0474ec49650df5859c61e05afa2b7906237ba91b"
+      "bytes": 161288,
+      "sha256": "f94f99621f2cc3cf0e65cd25cf8d02de30ef8da2b49610128a37f0bedb84c9bd"
     },
     {
       "file": "wallpapers/fmind-tablet-3x4.png",
@@ -55,11 +55,11 @@
       "panel": [
         61.5,
         833.5150905432596,
-        1413.0,
+        1413,
         380.9698189134809
       ],
-      "bytes": 93691,
-      "sha256": "8209382513b677b52860a23627a5183569e220fc1d8a8c9335efbeb7237d89d8"
+      "bytes": 78278,
+      "sha256": "6be245b66dc317c96b2d7e28ec010e6a4add6e4f5f2734b153bf8ac944dd61bf"
     },
     {
       "file": "wallpapers/fmind-phone-9x20.png",
@@ -67,13 +67,13 @@
       "width": 1440,
       "height": 3200,
       "panel": [
-        43.0,
+        43,
         1417.4688128772636,
-        1354.0,
+        1354,
         365.0623742454728
       ],
-      "bytes": 96135,
-      "sha256": "a0bbabe9d3db610a728a4fa04f7924dc3709467b6b7b7e81514102d4619f2a18"
+      "bytes": 81769,
+      "sha256": "c6fdba3ed14a7ddeeb3a2ff023e068bc890d23fad8a3b709c5ba83c9630a0492"
     },
     {
       "file": "wallpapers/fmind-square.png",
@@ -83,11 +83,11 @@
       "panel": [
         143.5,
         786.6016096579477,
-        1761.0,
+        1761,
         474.7967806841046
       ],
-      "bytes": 120811,
-      "sha256": "4a1ef42f4515ab8d06ece83ebfdc1ac725ad40857e51f8d4260552fd90aa81db"
+      "bytes": 104664,
+      "sha256": "d6e07460947a243a4d82e812f3273bcd08b2de8a157bb387c1de6510c6bcae0a"
     },
     {
       "file": "banners/youtube.png",
@@ -97,11 +97,11 @@
       "panel": [
         550.5,
         523.3138832997988,
-        1459.0,
+        1459,
         393.3722334004024
       ],
-      "bytes": 98372,
-      "sha256": "503ea69617b3eed321767fab8fe5372d5802a175f1b18edff87fceb0a9cf20b8"
+      "bytes": 84520,
+      "sha256": "eb8afe5237b246d6b5263a369be11f792f0593f816aa2d03cdc543ead42c925b"
     },
     {
       "file": "banners/social-1500x500.png",
@@ -111,11 +111,11 @@
       "panel": [
         307.5,
         96.31790744466801,
-        1140.0,
+        1140,
         307.364185110664
       ],
-      "bytes": 62807,
-      "sha256": "97dfc473cf39e1f99b746219576f240550032311b81bbff704096b35ca0d94d5"
+      "bytes": 51837,
+      "sha256": "403bedf231241227b733b6dd7f71362c4991ed31d6eaa6403886d09e72ce7a02"
     },
     {
       "file": "banners/linkedin.png",
@@ -125,11 +125,11 @@
       "panel": [
         372.56,
         42.1609657947686,
-        1156.0,
+        1156,
         311.6780684104628
       ],
-      "bytes": 63186,
-      "sha256": "42954b9eb227a9ef5c113b2d0cbb7a536bba5a9aeb8ce5704201ad74b2ae6b3a"
+      "bytes": 51515,
+      "sha256": "0ab9f6e50eaaccd608de2888ea75b005fc9f95bb2ea6e4532c8f5986bc7aa817"
     },
     {
       "file": "banners/reddit.png",
@@ -139,11 +139,11 @@
       "panel": [
         585.5,
         91.02816901408451,
-        749.0,
+        749,
         201.94366197183098
       ],
-      "bytes": 40740,
-      "sha256": "ef557fe7a113f5b43dc6861ce45f97d104d7dac219ce7927378266c79e49abc4"
+      "bytes": 32502,
+      "sha256": "2736bf0961e4a903e95882e20a053b0c5fc6fc74d7cbd164040f20663edc2da8"
     }
   ]
 }

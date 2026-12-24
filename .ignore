@@ -2,6 +2,7 @@
 # Search exclusions only; Git tracking is unchanged. Theme assets stay searchable for palette greps.
 *.lock
 .mise/locks/
+go.sum
 # Generated artwork embeds the logo as base64 PNG data.
 artworks/composition.svg
 banners/*.svg

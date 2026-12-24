@@ -3,44 +3,22 @@
 
 glob_matcher: doublestar
 output: [summary, failure, execution_out]
-
-# Keep commits fast on staged files; run full checks (including network audit) and tests on push.
 pre-commit:
   jobs:
-    - name: format docs and config
-      glob: "**/*.{json,md,toml,yaml,yml}"
+    - name: format docs and configs
+      glob: "**/*.{json,jsonc,md,toml,yaml,yml}"
       exclude: "{themes/**,screenshots/samples/**,artworks/manifest.json,.mise/**}"
-      run: mise exec -- dprint fmt --allow-no-files -- {staged_files}
+      run: dprint fmt --allow-no-files -- {staged_files}
       stage_fixed: true
-    - name: format Python
-      glob: "**/*.py"
-      exclude: "{themes/**,screenshots/samples/**}"
-      run: >-
-        mise exec -- uv run --locked ruff check --select=I --fix -- {staged_files} &&
-        mise exec -- uv run --locked ruff format -- {staged_files}
+    - name: format Go
+      glob: "**/*.go"
+      run: golangci-lint fmt -- {staged_files}
       stage_fixed: true
-    - name: safety checks
-      group:
-        parallel: true
-        jobs:
-          - name: check leaks (staged)
-            run: mise run check:leaks:staged
-          - name: check Python lint
-            glob: "{**/*.py,pyproject.toml}"
-            run: mise run check:lint
-          - name: check Python types
-            glob: "{**/*.py,pyproject.toml}"
-            run: mise run check:types
-          - name: check design tokens
-            glob: "{DESIGN.md,themes/css/fmind.css,themes/tailwind/fmind.css,checks/design.py}"
-            run: mise run check:design
-          - name: check shell
-            glob: "**/*.sh"
-            run: mise run check:shell
+    - name: check leaks (staged)
+      run: betterleaks fs --config .betterleaks.toml -l warn --redact=100 --no-banner -- {staged_files}
 pre-push:
   jobs:
-    # Run static checks before tests so parallel tasks do not contend on CPU.
-    - name: check
+    - name: run check
       run: mise run check
-    - name: test
+    - name: run test
       run: mise run test
