@@ -5,7 +5,7 @@ k9s:
     bgColor: &background "#ffffff"
     logoColor: &blue "#174ea6"
     logoColorMsg: *text
-    logoColorInfo: "#00636d"
+    logoColorInfo: &teal "#00636d"
     logoColorWarn: &amber "#934900"
     logoColorError: &red "#a50e0e"
   prompt:
@@ -80,11 +80,11 @@ k9s:
       bgColor: *background
       dialBgColor: *background
       chartBgColor: *background
-      defaultDialColors: [*blue, *green]
-      defaultChartColors: [*blue, *green]
+      defaultDialColors: [*blue, *teal]
+      defaultChartColors: [*blue, *teal]
       resourceColors:
-        cpu: [*blue, *green]
-        mem: [*purple, *amber]
+        cpu: [*blue, *teal]
+        mem: [*amber, *purple]
       focusFgColor: *text
       focusBgColor: *yellow
     xray:

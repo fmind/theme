@@ -24,7 +24,6 @@ var (
 	themeLinkRe     = regexp.MustCompile(`\[([^\]]+)\]\(themes/[^)]+\)`)
 	themePortRe     = regexp.MustCompile(`\[[^\]]+\]\(themes/([^/]+)/\)`)
 	categoryLineRe  = regexp.MustCompile(`^- \*\*([^*]+)\*\*: `)
-	designMDVerRe   = regexp.MustCompile(`@google/design\.md@([\w.-]+)`)
 	formatCitedRe   = regexp.MustCompile(`(?m)^Format: .*\]\(https://[^)\s]+\)`)
 	filesLineRe     = regexp.MustCompile(`(?m)^Files: (.*)$`)
 	markdownLinkRe  = regexp.MustCompile(`\]\(([^)]+)\)`)
@@ -58,7 +57,12 @@ func gitFiles(t *testing.T, root string, pathspecs ...string) []string {
 	return res
 }
 
-func loadCanonicalColors(t *testing.T, root string) map[string]bool {
+type designFrontmatter struct {
+	Colors     map[string]string         `yaml:"colors"`
+	Components map[string]map[string]any `yaml:"components"`
+}
+
+func loadDesignFrontmatter(t *testing.T, root string) designFrontmatter {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(root, "DESIGN.md"))
 	if err != nil {
@@ -68,17 +72,26 @@ func loadCanonicalColors(t *testing.T, root string) map[string]bool {
 	if len(parts) < 3 {
 		t.Fatal("DESIGN.md missing YAML frontmatter")
 	}
-	var fm struct {
-		Colors map[string]string `yaml:"colors"`
-	}
+	var fm designFrontmatter
 	if err := yaml.Unmarshal([]byte(parts[1]), &fm); err != nil {
 		t.Fatalf("parse DESIGN.md frontmatter: %v", err)
 	}
+	return fm
+}
+
+func loadCanonicalColors(t *testing.T, root string) map[string]bool {
+	t.Helper()
+	fm := loadDesignFrontmatter(t, root)
 	colors := make(map[string]bool, len(fm.Colors))
 	for _, hexVal := range fm.Colors {
 		colors[strings.ToLower(hexVal)] = true
 	}
 	return colors
+}
+
+func isPaletteHex(val string, colors map[string]bool) bool {
+	low := strings.ToLower(val)
+	return colors["#"+low[:6]] || colors["#"+low[len(low)-6:]]
 }
 
 func themeAppDirs(t *testing.T, root string) []string {
@@ -194,8 +207,7 @@ func validateSVGXMLAndPalette(t *testing.T, path string, colors map[string]bool)
 	}
 	text := string(data)
 	for _, val := range findHexColors(text) {
-		low := strings.ToLower(val)
-		if !colors["#"+low[:6]] && !colors["#"+low[len(low)-6:]] {
+		if !isPaletteHex(val, colors) {
 			t.Errorf("%s contains off-palette color #%s", path, val)
 		}
 	}
@@ -388,45 +400,9 @@ func TestAllThemesAndPaletteDocumented(t *testing.T) {
 		}
 	}
 	for _, val := range findHexColors(paletteSection) {
-		low := strings.ToLower(val)
-		if !colors["#"+low[:6]] && !colors["#"+low[len(low)-6:]] {
+		if !isPaletteHex(val, colors) {
 			t.Errorf("README.md ### Palette contains off-palette color #%s", val)
 		}
-	}
-}
-
-func TestDesignMDCommandsUsePinnedVersion(t *testing.T) {
-	t.Parallel()
-	root, err := FindRoot()
-	if err != nil {
-		t.Fatal(err)
-	}
-	rawMise, err := os.ReadFile(filepath.Join(root, "mise.toml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var miseCfg struct {
-		Tools map[string]any `toml:"tools"`
-	}
-	if err := toml.Unmarshal(rawMise, &miseCfg); err != nil {
-		t.Fatal(err)
-	}
-	pin, ok := miseCfg.Tools["npm:@google/design.md"].(string)
-	if !ok || pin == "" {
-		t.Fatal("mise.toml missing npm:@google/design.md pin")
-	}
-	found := make(map[string]bool)
-	for _, rel := range gitFiles(t, root, "*.md") {
-		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, m := range designMDVerRe.FindAllStringSubmatch(string(raw), -1) {
-			found[m[1]] = true
-		}
-	}
-	if len(found) != 1 || !found[pin] {
-		t.Fatalf("@google/design.md versions = %v, want {%s}", found, pin)
 	}
 }
 

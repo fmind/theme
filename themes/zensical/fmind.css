@@ -14,10 +14,10 @@
   --md-accent-bg-color: #ffffff;
   --md-accent-bg-color--light: #ffffff;
 
-  /* Charcoal text on white; dark gray secondary text, gray borders, light gray fills. */
+  /* Charcoal text on white; dark gray secondary and muted text, light gray fills. */
   --md-default-fg-color: #202124;
   --md-default-fg-color--light: #595d62;
-  --md-default-fg-color--lighter: #9aa0a6;
+  --md-default-fg-color--lighter: #595d62;
   --md-default-fg-color--lightest: #f1f3f4;
   --md-default-bg-color: #ffffff;
   --md-typeset-color: #202124;
@@ -90,6 +90,7 @@
     color: #595d62;
   }
 
+  /* mermaid:start — generated from themes/mermaid/fmind.css; run mise run generate. */
   & .mermaid-flowchart .edgeLabel rect,
   & .mermaid-state .edgeLabel rect {
     stroke: none;

@@ -22,6 +22,37 @@
   --fmind-color-success-surface: #ceead6;
   --fmind-color-type: #681da8;
   --fmind-color-information: #00636d;
+  --fmind-font-sans: "Google Sans", system-ui, sans-serif;
+  --fmind-font-mono: "Google Sans Code", ui-monospace, monospace;
+  --fmind-text-display: 48px;
+  --fmind-leading-display: 1.15;
+  --fmind-tracking-display: -0.02em;
+  --fmind-font-weight-display: 500;
+  --fmind-text-headline-lg: 36px;
+  --fmind-leading-headline-lg: 1.2;
+  --fmind-tracking-headline-lg: -0.015em;
+  --fmind-font-weight-headline-lg: 500;
+  --fmind-text-headline-md: 24px;
+  --fmind-leading-headline-md: 1.35;
+  --fmind-font-weight-headline-md: 500;
+  --fmind-text-headline-sm: 20px;
+  --fmind-leading-headline-sm: 1.35;
+  --fmind-font-weight-headline-sm: 500;
+  --fmind-text-body-lg: 18px;
+  --fmind-leading-body-lg: 1.625;
+  --fmind-font-weight-body-lg: 400;
+  --fmind-text-body-md: 16px;
+  --fmind-leading-body-md: 1.625;
+  --fmind-font-weight-body-md: 400;
+  --fmind-text-body-sm: 14px;
+  --fmind-leading-body-sm: 1.5;
+  --fmind-font-weight-body-sm: 400;
+  --fmind-text-label-md: 12px;
+  --fmind-leading-label-md: 1.5;
+  --fmind-font-weight-label-md: 500;
+  --fmind-text-code-md: 14px;
+  --fmind-leading-code-md: 1.6;
+  --fmind-font-weight-code-md: 400;
   --fmind-spacing-unit: 4px;
   --fmind-spacing-xs: 4px;
   --fmind-spacing-sm: 8px;
@@ -37,4 +68,3 @@
   --fmind-rounded-2xl: 24px;
   --fmind-rounded-full: 9999px;
 }
-

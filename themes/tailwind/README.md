@@ -11,13 +11,8 @@ Requires Tailwind CSS v4. Copy `fmind.css` next to your stylesheet and import it
 ```css
 @import "tailwindcss";
 @import "./fmind.css";
-
-@theme {
-  --font-sans: var(--font-body-md), sans-serif;
-  --font-mono: var(--font-code-md), ui-monospace, monospace;
-}
 ```
 
-The `@theme` block adds the [DESIGN.md](../../DESIGN.md) tokens under their own names: colors (`bg-canvas`, `text-foreground`, `text-primary`, `border-border`, `bg-error-surface`), type (`font-body-md`, `text-headline-lg`, `leading-body-md`), radii (`rounded-md` to `rounded-2xl`, `rounded-full`) and spacing (`p-md`, `max-w-reading-width`, `max-w-page-width`, `max-w-site-width`). Use `border-muted` (`#595D62`) rather than decorative `border-border` (`#9AA0A6`) on form controls so borders meet 3:1 contrast, and note that `--spacing-xs` to `--spacing-xl` take precedence over Tailwind's t-shirt `max-w-xs` to `max-w-xl` utilities (prefer `max-w-reading-width`, `max-w-page-width` or explicit widths). Add the [daisyUI theme](../daisyui/) for components.
+The `@theme` block defines the [DESIGN.md](../../DESIGN.md) tokens: colors (`bg-canvas`, `text-foreground`, `bg-surface`, `border-hairline`, `bg-wash`, `text-primary`, `border-border`, `bg-error-surface`), fonts (`font-sans`, `font-mono` with system fallbacks), paired typography scales (`text-display`, `text-headline-lg`, `text-body-md`, `text-code-md` with line height, letter spacing, and font weight), radii (`rounded-md` to `rounded-2xl`, `rounded-full`), the 4px spacing unit (`--spacing: 4px`), and container widths (`max-w-reading-width`, `max-w-page-width`, `max-w-site-width`). Tailwind's built-in `max-w-xs` to `max-w-xl` utilities remain intact. Use `border-muted` (`#595D62`) rather than decorative `border-border` (`#9AA0A6`) on form controls so borders meet 3:1 contrast. Add the [daisyUI theme](../daisyui/) for components.
 
-`fmind.css` is generated from DESIGN.md; edit the tokens there and run `mise run tokens`. For Tailwind v3, generate a `theme.extend` object with `npx @google/design.md@0.5.0 export --format json-tailwind DESIGN.md`. Tested with Tailwind CSS 4.3.4.
+`fmind.css` is generated from DESIGN.md by the Go `theme-ops` compiler; edit the tokens there and run `mise run tokens`. Tested with Tailwind CSS v4.

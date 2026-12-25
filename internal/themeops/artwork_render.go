@@ -512,8 +512,8 @@ func renderContactSheet(ctx context.Context, resvgBin, stage string, records []a
 		}
 		buf.WriteString(glyphs)
 	}
-	svgPath := filepath.Join(stage, "artworks/previews/all-variants.svg")
-	pngPath := filepath.Join(stage, "artworks/previews/all-variants.png")
+	svgPath := filepath.Join(stage, ".cache/artworks/previews/all-variants.svg")
+	pngPath := filepath.Join(stage, ".cache/artworks/previews/all-variants.png")
 	if err := atomicWriteFile(svgPath, []byte(svgDocument(sheetW, sheetH, buf.String()))); err != nil {
 		return err
 	}

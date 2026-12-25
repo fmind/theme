@@ -38,12 +38,9 @@ golangci-lint = "2.16.0"
 gotestsum = "1.13.0"
 lefthook = "2.3.3"
 lychee = "0.24.2"
-# Node.js runs the design.md linter; mise locks its npm dependencies under .mise/locks/.
-node = "26.15.1"
-"npm:@google/design.md" = "0.5.0"
-# Lints themes/**/*.sh and is used implicitly by arbitre to lint workflow run scripts.
+# Used implicitly by arbitre to lint GitHub Actions workflow run scripts.
 shellcheck = "0.12.0"
-# Scans .mise/locks/npm-google-design-md/*/aube-lock.yaml in secure and security.yml.
+# Scans go.mod licenses, misconfigurations, and vulnerabilities in secure and security.yml.
 trivy = "0.77.0"
 
 [tools."github:linebender/resvg"]
@@ -87,9 +84,9 @@ run = [
   "go mod tidy -diff",
   "go mod verify",
   "{{vars.theme_ops}} design",
+  "{{vars.theme_ops}} generate",
   "dprint check",
   "lychee --offline --include-fragments --no-progress --exclude-path screenshots/samples --extensions md .",
-  "find . \\( -name .git -o -name .cache -o -name .mise \\) -prune -o -name '*.sh' -exec shellcheck --norc {} +",
   "mise tasks validate",
   "mise lock --check",
   "mise -C screenshots lock --check",
@@ -110,6 +107,11 @@ run = [
   "dprint fmt --allow-no-files",
 ]
 
+[tasks.generate]
+description = "Regenerate terminal, TextMate, Mermaid-in-Zensical, and SVG outputs from canonical sources"
+depends = ["build:ops"]
+run = "{{vars.theme_ops}} generate --write"
+
 [tasks.install]
 description = "Download Go modules and install Git hooks"
 run = ["go mod download", "lefthook install"]
@@ -121,7 +123,7 @@ depends = ["build:ops"]
 run = "mise exec -- {{config_root}}/{{vars.theme_ops}} screenshots"
 
 [tasks.secure]
-description = "Audit Go, npm, mise locks, workflows, and external links online (weekly in security.yml)"
+description = "Audit Go, mise locks, workflows, and external links online (weekly in security.yml)"
 depends = ["build:ops"]
 run = [
   { task = "vuln" },
@@ -134,7 +136,7 @@ run = [
 [tasks."secure:links"]
 description = "Audit documentation links online"
 hide = true
-run = "lychee --include-fragments --no-progress --exclude-path screenshots/samples --exclude '^https://(help\\.x\\.com/|support\\.reddithelp\\.com/|www\\.gnu\\.org/software/(coreutils|grep)/)' --max-concurrency 8 --retry-wait-time 2 --timeout 15 --max-retries 2 --extensions md ."
+run = "lychee --include-fragments --no-progress --exclude-path screenshots/samples --exclude '^https://(help\\.x\\.com/|support\\.reddithelp\\.com/|www\\.gnu\\.org/software/coreutils/)' --max-concurrency 8 --retry-wait-time 2 --timeout 15 --max-retries 2 --extensions md ."
 
 [tasks.test]
 description = "Run the offline test suite with the race detector"

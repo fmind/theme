@@ -122,7 +122,7 @@ func GenerateArtwork(ctx context.Context, root string, stdout io.Writer) error {
 	if err := atomicWriteFile(masterPath, []byte(svgDocument(artworkWidth, artworkHeight, art))); err != nil {
 		return err
 	}
-	compPNG := stageRel("artworks/previews/composition.png")
+	compPNG := stageRel(".cache/artworks/previews/composition.png")
 	if err := renderSVGToPNG(ctx, resvgBin, masterPath, compPNG, artworkBG); err != nil {
 		return err
 	}
@@ -234,21 +234,21 @@ func renderArtworkPreviews(
 	if err := renderContactSheet(ctx, resvgBin, stage, records, face, hbFont); err != nil {
 		return err
 	}
-	_ = stageRel("artworks/previews/all-variants.png")
-	refCmp := stageRel("artworks/previews/reference-comparison.png")
+	_ = stageRel(".cache/artworks/previews/all-variants.png")
+	refCmp := stageRel(".cache/artworks/previews/reference-comparison.png")
 	if err := appendVerticalPNG(filepath.Join(artworkDir, "reference-banner.png"), compPNG, refCmp, image.Rect(34, 114, 34+1988, 114+536)); err != nil {
 		return err
 	}
 	if err := cropPNG(
 		filepath.Join(stage, "banners/youtube.png"),
-		stageRel("artworks/previews/youtube-mobile-crop.png"),
+		stageRel(".cache/artworks/previews/youtube-mobile-crop.png"),
 		image.Rect(508, 509, 508+1543, 509+422),
 	); err != nil {
 		return err
 	}
 	return cropPNG(
 		filepath.Join(stage, "banners/reddit.png"),
-		stageRel("artworks/previews/reddit-mobile-crop.png"),
+		stageRel(".cache/artworks/previews/reddit-mobile-crop.png"),
 		image.Rect(0, 78, 1920, 78+227),
 	)
 }
@@ -260,7 +260,7 @@ func writeArtworkManifest(artworkDir string, records []artworkExportRecord, dst 
 		return err
 	}
 	for _, entry := range entries {
-		if entry.IsDir() {
+		if entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
 			continue
 		}
 		ext := filepath.Ext(entry.Name())
@@ -274,7 +274,7 @@ func writeArtworkManifest(artworkDir string, records []artworkExportRecord, dst 
 		inputs[entry.Name()] = sha256Hex(data)
 	}
 	manifest := artworkManifest{Inputs: inputs, Exports: records}
-	manifestBytes, err := json.Marshal(manifest, jsontext.WithIndent("  "))
+	manifestBytes, err := json.Marshal(manifest, json.Deterministic(true), jsontext.WithIndent("  "))
 	if err != nil {
 		return err
 	}

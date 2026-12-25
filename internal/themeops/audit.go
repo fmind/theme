@@ -155,8 +155,11 @@ func parseMiseAuditOutput(dir string, res cmdResult) ([]auditVuln, error) {
 	var payload auditPayload
 	if err := json.Unmarshal([]byte(res.Stdout), &payload); err != nil {
 		detail := diagnosticLine(res.Stderr)
-		if res.ExitCode != 0 && detail != "" {
+		if res.ExitCode != 0 && strings.TrimSpace(res.Stdout) == "" && detail != "" {
 			return nil, fmt.Errorf("mise audit (%s): exit %d: %s", dir, res.ExitCode, detail)
+		}
+		if res.ExitCode != 0 && detail != "" {
+			return nil, fmt.Errorf("mise audit (%s): exit %d: invalid JSON: %w (%s)", dir, res.ExitCode, err, detail)
 		}
 		if detail != "" {
 			return nil, fmt.Errorf("mise audit (%s): invalid JSON: %w (%s)", dir, err, detail)

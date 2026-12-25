@@ -23,13 +23,13 @@ mise install && mise run install && mise run all && mise run secure
 
 ### 2. Bump manifests
 
-- Find every manifest carrying the previous release version.
-- Update `themes/antigravity/plugin.json`, `themes/chrome/manifest.json`, and `themes/vscode/package.json`.
+- Check which plugin ports changed since the previous release tag (`themes/antigravity`, `themes/chrome`, `themes/vscode`).
+- Bump only the manifests whose port directory changed (`plugin.json`, `manifest.json`, or `package.json`); each manifest versions independently.
 - Re-run `mise run all`, commit `chore(release): X.Y.Z`, and push `main`.
 - Publish release notes on GitHub Releases rather than a tracked `CHANGELOG.md`.
 
 ```bash
-git grep -l -F <previous> -- themes
+git diff --stat <previous-tag> -- themes/antigravity themes/chrome themes/vscode
 ```
 
 ### 3. Gate exact-head CI, tag, and publish

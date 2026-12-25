@@ -7,7 +7,7 @@ pre-commit:
   jobs:
     - name: format docs and configs
       glob: "**/*.{json,jsonc,md,toml,yaml,yml}"
-      exclude: "{themes/**,screenshots/samples/**,artworks/manifest.json,.mise/**}"
+      exclude: "{themes/**,screenshots/samples/**,artworks/manifest.json}"
       run: dprint fmt --allow-no-files -- {staged_files}
       stage_fixed: true
     - name: format Go

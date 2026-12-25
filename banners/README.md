@@ -21,4 +21,4 @@ The YouTube composition fits its central mobile safe area, while Reddit keeps a 
 
 Check the upload preview on desktop and mobile before saving because responsive crops and overlays remain unverified, and Reddit community guidance does not establish personal-profile compatibility.
 
-For fidelity notes, platform sources, crop previews, and regeneration, see [artwork sources and crop checks](../artworks/README.md#crop-evidence-and-limits) or [preview all artwork](../artworks/previews/all-variants.png).
+For fidelity notes, platform sources, crop checks, and regeneration (including local previews in `.cache/artworks/previews/`), see [artwork sources and crop checks](../artworks/README.md#crop-evidence-and-limits).

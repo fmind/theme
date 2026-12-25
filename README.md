@@ -59,7 +59,6 @@ Copy the target file under `themes/<tool>/` directly into your tool configuratio
 | Diagrams          | [D2](themes/d2/), [Typst](themes/typst/), or [Mermaid](themes/mermaid/)                                |
 | Charts            | [Matplotlib](themes/matplotlib/) or [Streamlit](themes/streamlit/)                                     |
 | Recordings        | [VHS](themes/vhs/)                                                                                     |
-| W3C Design Tokens | `npx @google/design.md@0.5.0 export --format dtcg DESIGN.md`                                           |
 | Brand assets      | [Artwork](artworks/README.md), [social banners](banners/README.md), [wallpapers](wallpapers/README.md) |
 
 ### Palette
@@ -95,8 +94,8 @@ Copy the target file under `themes/<tool>/` directly into your tool configuratio
 ### Themes
 
 - **Terminals**: [Alacritty](themes/alacritty/), [Ghostty](themes/ghostty/), [iTerm2](themes/iterm2/), [Kitty](themes/kitty/), [Prompt](themes/iterm2/README.md#prompt), [Terminal.app](themes/terminal-app/), [tmux](themes/tmux/), [Warp](themes/warp/), [WezTerm](themes/wezterm/), [Zellij](themes/zellij/).
-- **Shell and CLI**: [Atuin](themes/atuin/), [bat](themes/bat/), [btop](themes/btop/), [delta](themes/delta/), [dircolors](themes/dircolors/), [DuckDB](themes/duckdb/), [eza](themes/eza/), [fd](themes/dircolors/README.md#fd), [Fish](themes/fish/), [fzf](themes/fzf/), [Git](themes/git/), [GitHub CLI](themes/glamour/README.md#github-cli), [Glamour](themes/glamour/), [GNU grep](themes/grep/), [jq](themes/jq/), [k9s](themes/k9s/), [Lazydocker](themes/lazydocker/), [LazyGit](themes/lazygit/), [lsd](themes/lsd/), [man pages](themes/man-pages/), [pgcli](themes/pgcli/), [ripgrep](themes/ripgrep/), [Starship](themes/starship/), [Yazi](themes/yazi/), [zsh-syntax-highlighting](themes/zsh-syntax-highlighting/).
-- **Editors**: [Cursor](themes/vscode/README.md#cursor), [Helix](themes/helix/), [JetBrains](themes/jetbrains/), [lualine](themes/lualine/), [Neovim](themes/nvim/), [Vim](themes/vim/), [VS Code](themes/vscode/), [Zed](themes/zed/).
+- **Shell and CLI**: [Atuin](themes/atuin/), [bat](themes/bat/), [btop](themes/btop/), [delta](themes/delta/), [dircolors](themes/dircolors/), [DuckDB](themes/duckdb/), [eza](themes/eza/), [fd](themes/dircolors/README.md#fd), [Fish](themes/fish/), [fzf](themes/fzf/), [Git](themes/git/), [GitHub CLI](themes/glamour/README.md#github-cli), [Glamour](themes/glamour/), [k9s](themes/k9s/), [LazyGit](themes/lazygit/), [lsd](themes/lsd/), [ripgrep](themes/ripgrep/), [Starship](themes/starship/), [Yazi](themes/yazi/), [zsh-syntax-highlighting](themes/zsh-syntax-highlighting/).
+- **Editors**: [Cursor](themes/vscode/README.md#cursor), [Helix](themes/helix/), [JetBrains](themes/jetbrains/), [lualine](themes/nvim/README.md#lualine), [Neovim](themes/nvim/), [Vim](themes/vim/), [VS Code](themes/vscode/), [Zed](themes/zed/).
 - **Coding agents**: [Antigravity App](themes/antigravity/), [Antigravity IDE](themes/vscode/README.md#antigravity), [Hermes Agent](themes/hermes-agent/), [OpenCode](themes/opencode/), [Pi Coding Agent](themes/pi-coding-agent/), [T3 Code](themes/t3code/).
 - **Sites and docs**: [CSS](themes/css/), [daisyUI](themes/daisyui/), [Django Admin](themes/django-admin/), [highlight.js](themes/highlightjs/), [Material for MkDocs](themes/zensical/README.md#material-for-mkdocs), [Prism](themes/prism/), [Pygments](themes/pygments/), [Starlight](themes/astro-starlight/), [Tailwind CSS](themes/tailwind/), [Zensical](themes/zensical/).
 - **Data and diagrams**: [D2](themes/d2/), [JupyterLab](themes/jupyterlab/), [Matplotlib](themes/matplotlib/), [Mermaid](themes/mermaid/), [Streamlit](themes/streamlit/), [Typst](themes/typst/), [VHS](themes/vhs/).
@@ -111,12 +110,44 @@ These tools need only a single preference to delegate colors to your Fmind termi
 - **Fastfetch**: set `"display": { "color": { "keys": "blue", "title": "green" } }` in `~/.config/fastfetch/config.jsonc`.
 - **GitHub Copilot CLI**: run `/settings theme default` (`"theme": "default"` in `~/.copilot/settings.json`).
 
+### Environment one-liners
+
+These tools need only environment variables or shared config keys (no standalone folder under `themes/`):
+
+- **GNU grep** (`GREP_COLORS`):
+
+```sh
+export GREP_COLORS='ms=01;38;2;32;33;36;48;2;254;239;195:mc=01;38;2;32;33;36;48;2;254;239;195:sl=:cx=:fn=01;38;2;23;78;166:ln=38;2;89;93;98:bn=38;2;89;93;98:se=38;2;89;93;98'
+```
+
+- **jq** (`JQ_COLORS`):
+
+```sh
+export JQ_COLORS='1;38;2;147;73;0:1;38;2;147;73;0:1;38;2;147;73;0:0;38;2;147;73;0:0;38;2;13;101;45:0;38;2;32;33;36:0;38;2;32;33;36:1;38;2;23;78;166'
+```
+
+- **man pages** (`less` via `LESS_TERMCAP_*`, setting `GROFF_NO_SGR=1` so `grotty` uses legacy overstriking):
+
+```bash
+export LESS_TERMCAP_mb=$'\e[1;31m'
+export LESS_TERMCAP_md=$'\e[1;34m'
+export LESS_TERMCAP_me=$'\e[0m'
+export LESS_TERMCAP_so=$'\e[48;2;210;227;252m\e[38;2;32;33;36m'
+export LESS_TERMCAP_se=$'\e[0m'
+export LESS_TERMCAP_us=$'\e[4;32m'
+export LESS_TERMCAP_ue=$'\e[0m'
+export GROFF_NO_SGR=1
+```
+
+- **Lazydocker**: reuse the `gui.theme` hex keys (`activeBorderColor`, `inactiveBorderColor`, `selectedLineBgColor`, `optionsTextColor`) from [LazyGit](themes/lazygit/).
+
 ## Development
 
 | Task                               | Purpose                                                      |
 | :--------------------------------- | :----------------------------------------------------------- |
 | `mise install && mise run install` | Install pinned toolchain, Go modules, and Git hooks          |
 | `mise run tokens`                  | Regenerate CSS and Tailwind tokens from `DESIGN.md`          |
+| `mise run generate`                | Regenerate terminal, TextMate, Mermaid CSS, and SVG outputs  |
 | `mise run artwork`                 | Regenerate branding SVGs, PNGs, previews, and manifest       |
 | `mise run format`                  | Format Go sources, docs, and config files                    |
 | `mise run check`                   | Run offline static, design, link, leak, and workflow checks  |

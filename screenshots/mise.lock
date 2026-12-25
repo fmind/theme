@@ -37,32 +37,32 @@ url = "https://github.com/fish-shell/fish-shell/releases/download/4.10.0/fish-4.
 url_api = "https://api.github.com/repos/fish-shell/fish-shell/releases/assets/926582725"
 
 [[tools."github:BtbN/FFmpeg-Builds"]]
-version = "autobuild-2026-12-22-12-44"
+version = "autobuild-2026-12-23-12-40"
 backend = "github:BtbN/FFmpeg-Builds"
-specifiers = ["autobuild-2026-12-22-12-44"]
+specifiers = ["autobuild-2026-12-23-12-40"]
 
 [tools."github:BtbN/FFmpeg-Builds".options]
 asset_pattern = "*linuxarm64-lgpl.tar.xz"
 
 [tools."github:BtbN/FFmpeg-Builds"."platforms.linux-arm64"]
-checksum = "sha256:43d377cfb2f89452605d0e0258ac11eff70db1ed71b26da074abcf908cf322b7"
+checksum = "sha256:4ca45b1a80854967c51b0055660e4854d32622287a87e4b1db77011c708ebd68"
 checksum_source = "mise-versions"
-url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-22-12-44/ffmpeg-N-130566-g43ba638651-linuxarm64-lgpl.tar.xz"
-url_api = "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/assets/921585070"
+url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-23-12-40/ffmpeg-N-130592-g2f9b44c128-linuxarm64-lgpl.tar.xz"
+url_api = "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/assets/927968596"
 
 [[tools."github:BtbN/FFmpeg-Builds"]]
-version = "autobuild-2026-12-22-12-44"
+version = "autobuild-2026-12-23-12-40"
 backend = "github:BtbN/FFmpeg-Builds"
-specifiers = ["autobuild-2026-12-22-12-44"]
+specifiers = ["autobuild-2026-12-23-12-40"]
 
 [tools."github:BtbN/FFmpeg-Builds".options]
 asset_pattern = "*linux64-lgpl.tar.xz"
 
 [tools."github:BtbN/FFmpeg-Builds"."platforms.linux-x64"]
-checksum = "sha256:7b639a6e91777a7ac511070ad19dfb15e68eca5f7411d6d5dfdeea9ddc7cbd32"
+checksum = "sha256:9470291014ee1e11d3b72dae05844efcb6faa8073297beeeb0c7c6685d827e13"
 checksum_source = "mise-versions"
-url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-22-12-44/ffmpeg-N-130566-g43ba638651-linux64-lgpl.tar.xz"
-url_api = "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/assets/921584775"
+url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-23-12-40/ffmpeg-N-130592-g2f9b44c128-linux64-lgpl.tar.xz"
+url_api = "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/assets/927968329"
 
 [[tools.neovim]]
 version = "0.13.0"

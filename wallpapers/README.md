@@ -13,4 +13,4 @@ Six light wallpapers as exact-size PNGs with generated SVGs.
 
 Select the PNG matching your display and use Fit to preserve the complete design. Portrait versions retain generous blank space above and below the horizontal logo and text.
 
-For fidelity notes and regeneration, see [artwork sources and regeneration](../artworks/README.md#regenerate) or [preview all artwork](../artworks/previews/all-variants.png).
+For fidelity notes and regeneration (including local previews in `.cache/artworks/previews/`), see [artwork sources and regeneration](../artworks/README.md#regenerate).

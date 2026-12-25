@@ -40,6 +40,7 @@
 #let neutral-palette = (
   primary: colors.foreground,
   focus: colors.muted,
+  wash: colors.surface,
   selection: colors.panel,
 )
 

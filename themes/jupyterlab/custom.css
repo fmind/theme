@@ -18,10 +18,10 @@
   --jp-elevation-z20: none;
   --jp-elevation-z24: none;
   --jp-border-width: 1px;
-  --jp-border-color0: #9aa0a6;
-  --jp-border-color1: #9aa0a6;
-  --jp-border-color2: #9aa0a6;
-  --jp-border-color3: #9aa0a6;
+  --jp-border-color0: #dadce0;
+  --jp-border-color1: #dadce0;
+  --jp-border-color2: #dadce0;
+  --jp-border-color3: #dadce0;
   --jp-inverse-border-color: #595d62;
   --jp-border-radius: 2px;
   --jp-ui-font-scale-factor: 1.2;
@@ -71,7 +71,7 @@
   --jp-code-cursor-width2: 4px;
   --jp-layout-color0: #ffffff;
   --jp-layout-color1: #ffffff;
-  --jp-layout-color2: #ffffff;
+  --jp-layout-color2: #f8f9fa;
   --jp-layout-color3: #d2e3fc;
   --jp-layout-color4: #f1f3f4;
   --jp-inverse-layout-color0: #202124;
@@ -103,7 +103,7 @@
   --jp-info-color0: #00636d;
   --jp-info-color1: #00636d;
   --jp-info-color2: #00636d;
-  --jp-info-color3: #d2e3fc;
+  --jp-info-color3: #e8f0fe;
   --jp-cell-padding: 5px;
   --jp-cell-collapser-width: 8px;
   --jp-cell-collapser-min-height: 20px;
@@ -215,7 +215,7 @@
   --jp-inspector-icon-color: #595d62;
   --jp-switch-color: #595d62;
   --jp-switch-true-position-color: #174ea6;
-  --jp-focus-outline-color: var(--jp-brand-color1);
+  --jp-focus-outline-color: #4285f4;
   --jp-focus-outline-width: 2px;
   --jp-completer-type-background0: transparent;
   --jp-completer-type-background1: #174ea6;

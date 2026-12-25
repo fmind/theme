@@ -17,7 +17,7 @@ vhs = "2.0.1"
 zellij = "0.46.2"
 
 [tools."github:BtbN/FFmpeg-Builds"]
-version = "autobuild-2026-12-22-12-44"
+version = "autobuild-2026-12-23-12-40"
 strip_components = 1
 bin_path = "bin"
 

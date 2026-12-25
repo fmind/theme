@@ -47,7 +47,7 @@ jobs:
       - name: Audit mise lockfiles
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
         run: go run ./cmd/theme-ops audit-mise
-      - name: Scan npm lockfile with Trivy
+      - name: Scan dependencies with Trivy
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
         run: trivy --quiet --config trivy.yaml fs .
       - name: Audit workflows online

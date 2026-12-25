@@ -3,6 +3,7 @@ package themeops
 import (
 	"bytes"
 	"encoding/json/v2"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"maps"
@@ -42,6 +43,18 @@ var (
 		"ANSIBlueColor", "ANSIMagentaColor", "ANSICyanColor", "ANSIWhiteColor",
 		"ANSIBrightBlackColor", "ANSIBrightRedColor", "ANSIBrightGreenColor", "ANSIBrightYellowColor",
 		"ANSIBrightBlueColor", "ANSIBrightMagentaColor", "ANSIBrightCyanColor", "ANSIBrightWhiteColor",
+	}
+	zedANSIKeys = [16]string{
+		"terminal.ansi.black", "terminal.ansi.red", "terminal.ansi.green", "terminal.ansi.yellow",
+		"terminal.ansi.blue", "terminal.ansi.magenta", "terminal.ansi.cyan", "terminal.ansi.white",
+		"terminal.ansi.bright_black", "terminal.ansi.bright_red", "terminal.ansi.bright_green", "terminal.ansi.bright_yellow",
+		"terminal.ansi.bright_blue", "terminal.ansi.bright_magenta", "terminal.ansi.bright_cyan", "terminal.ansi.bright_white",
+	}
+	jetbrainsANSIKeys = [16]string{
+		"CONSOLE_BLACK_OUTPUT", "CONSOLE_RED_OUTPUT", "CONSOLE_GREEN_OUTPUT", "CONSOLE_YELLOW_OUTPUT",
+		"CONSOLE_BLUE_OUTPUT", "CONSOLE_MAGENTA_OUTPUT", "CONSOLE_CYAN_OUTPUT", "CONSOLE_GRAY_OUTPUT",
+		"CONSOLE_DARKGRAY_OUTPUT", "CONSOLE_RED_BRIGHT_OUTPUT", "CONSOLE_GREEN_BRIGHT_OUTPUT", "CONSOLE_YELLOW_BRIGHT_OUTPUT",
+		"CONSOLE_BLUE_BRIGHT_OUTPUT", "CONSOLE_MAGENTA_BRIGHT_OUTPUT", "CONSOLE_CYAN_BRIGHT_OUTPUT", "CONSOLE_WHITE_OUTPUT",
 	}
 
 	ghosttyPaletteRe = regexp.MustCompile(`(?m)^palette\s*=\s*(\d+)=(#[0-9a-fA-F]{6})\s*$`)
@@ -269,6 +282,73 @@ func parseVSCodeANSI(data []byte) ([16]string, error) {
 	return parseKeyedANSI(doc.Colors, vscodeANSIKeys)
 }
 
+func parseVimANSI(data []byte) ([16]string, error) {
+	for line := range strings.SplitSeq(string(data), "\n") {
+		rawJSON, ok := strings.CutPrefix(strings.TrimSpace(line), "let g:terminal_ansi_colors = ")
+		if !ok {
+			continue
+		}
+		var list []string
+		if err := json.Unmarshal([]byte(rawJSON), &list); err != nil {
+			return [16]string{}, err
+		}
+		if len(list) != 16 {
+			return [16]string{}, fmt.Errorf("expected 16 terminal_ansi_colors, got %d", len(list))
+		}
+		var out [16]string
+		for i, v := range list {
+			out[i] = strings.ToLower(v)
+		}
+		return out, nil
+	}
+	return [16]string{}, errors.New("missing g:terminal_ansi_colors line")
+}
+
+func parseZedANSI(data []byte) ([16]string, error) {
+	var doc struct {
+		Themes []struct {
+			Style map[string]any `json:"style"`
+		} `json:"themes"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return [16]string{}, err
+	}
+	if len(doc.Themes) == 0 {
+		return [16]string{}, errors.New("missing themes entry")
+	}
+	colors := make(map[string]string, len(zedANSIKeys))
+	for _, k := range zedANSIKeys {
+		if v, ok := doc.Themes[0].Style[k].(string); ok {
+			colors[k] = v
+		}
+	}
+	return parseKeyedANSI(colors, zedANSIKeys)
+}
+
+func parseJetBrainsANSI(data []byte) ([16]string, error) {
+	var doc struct {
+		Attributes []struct {
+			Name  string `xml:"name,attr"`
+			Value []struct {
+				Name  string `xml:"name,attr"`
+				Value string `xml:"value,attr"`
+			} `xml:"value>option"`
+		} `xml:"attributes>option"`
+	}
+	if err := xml.Unmarshal(data, &doc); err != nil {
+		return [16]string{}, err
+	}
+	colors := make(map[string]string, len(jetbrainsANSIKeys))
+	for _, attr := range doc.Attributes {
+		for _, opt := range attr.Value {
+			if opt.Name == "FOREGROUND" && opt.Value != "" {
+				colors[attr.Name] = "#" + opt.Value
+			}
+		}
+	}
+	return parseKeyedANSI(colors, jetbrainsANSIKeys)
+}
+
 func TestTerminalPortsMatchPaletteANSI(t *testing.T) {
 	t.Parallel()
 	root, err := FindRoot()
@@ -288,6 +368,9 @@ func TestTerminalPortsMatchPaletteANSI(t *testing.T) {
 		{rel: "themes/vhs/fmind.tape", parse: parseVHSANSI},
 		{rel: "themes/vscode/fmind-color-theme.json", parse: parseVSCodeANSI},
 		{rel: "themes/nvim/colors/fmind.lua", parse: func(b []byte) ([16]string, error) { return parseIndexedANSI(string(b), nvimTermColorRe) }},
+		{rel: "themes/vim/fmind.vim", parse: parseVimANSI},
+		{rel: "themes/zed/fmind.json", parse: parseZedANSI},
+		{rel: "themes/jetbrains/fmind.icls", parse: parseJetBrainsANSI},
 		{rel: "themes/iterm2/fmind.itermcolors", parse: parseIterm2ANSI},
 		{rel: "themes/terminal-app/fmind.terminal", parse: parseTerminalAppANSI},
 	}

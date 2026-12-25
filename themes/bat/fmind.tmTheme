@@ -209,6 +209,19 @@
 		</dict>
 		<dict>
 			<key>name</key>
+			<string>changed</string>
+			<key>scope</key>
+			<string>markup.changed</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#934900</string>
+				<key>fontStyle</key>
+				<string></string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
 			<string>keyword</string>
 			<key>scope</key>
 			<string>markup.heading, punctuation.definition.heading</string>
@@ -224,7 +237,20 @@
 			<key>name</key>
 			<string>link</string>
 			<key>scope</key>
-			<string>markup.underline.link, string.other.link</string>
+			<string>markup.underline.link</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#174ea6</string>
+				<key>fontStyle</key>
+				<string>underline</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>link label</string>
+			<key>scope</key>
+			<string>string.other.link</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
@@ -289,7 +315,7 @@
 			<key>name</key>
 			<string>keyword</string>
 			<key>scope</key>
-			<string>entity.name.tag.yaml, meta.mapping.key.yaml, meta.mapping.key.yaml string, meta.mapping.key.yaml punctuation.definition.string, meta.mapping.key.json string, meta.mapping.key.json punctuation.definition.string, entity.name.tag.toml, meta.tag.key.toml, meta.tag.key.toml string, meta.tag.key.toml punctuation.definition.string</string>
+			<string>entity.name.tag.yaml, meta.mapping.key.yaml, meta.mapping.key.yaml string, meta.mapping.key.yaml punctuation.definition.string, support.type.property-name.json, support.type.property-name.json punctuation.definition.string, meta.mapping.key.json string, meta.mapping.key.json punctuation.definition.string, entity.name.tag.toml, meta.tag.key.toml, meta.tag.key.toml string, meta.tag.key.toml punctuation.definition.string</string>
 			<key>settings</key>
 			<dict>
 				<key>foreground</key>
@@ -320,19 +346,6 @@
 			<dict>
 				<key>foreground</key>
 				<string>#174ea6</string>
-				<key>fontStyle</key>
-				<string></string>
-			</dict>
-		</dict>
-		<dict>
-			<key>name</key>
-			<string>changed</string>
-			<key>scope</key>
-			<string>markup.changed</string>
-			<key>settings</key>
-			<dict>
-				<key>foreground</key>
-				<string>#934900</string>
 				<key>fontStyle</key>
 				<string></string>
 			</dict>

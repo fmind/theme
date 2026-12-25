@@ -5,8 +5,7 @@
   "excludes": [
     "themes/**",
     "screenshots/samples/**",
-    "artworks/manifest.json",
-    ".mise/**"
+    "artworks/manifest.json"
   ],
   "markdown": {
     "textWrap": "never"

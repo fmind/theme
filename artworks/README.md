@@ -4,9 +4,9 @@ The approved design uses the original FΦ logo, actual Google Sans Bold, `fmind.
 
 Download the finished [wallpapers](../wallpapers/README.md) or [social banners](../banners/README.md).
 
-- [All ten variants](previews/all-variants.png)
-- [Reference above and adaptation below](previews/reference-comparison.png)
 - [Shared composition](composition.svg)
+
+Local inspection previews (`all-variants.png`, `composition.png`, `reference-comparison.png`, `youtube-mobile-crop.png`, and `reddit-mobile-crop.png`) are written to `.cache/artworks/previews/` by `mise run artwork`.
 
 ## Regenerate
 
@@ -66,10 +66,10 @@ No social upload or live profile rendering was tested.
 
 The previews establish geometric containment, while avatar overlays and responsive crops can vary by client.
 
-- [YouTube guidance](https://support.google.com/youtube/answer/10456525?hl=en) recommends 2560 × 1440, at most 6 MB, and a central 1235 × 338 safe area at the 2048 × 1152 minimum. Scaling by 1.25 yields 1543.75 × 422.5. The entire panel fits the conservative [1543 × 422 crop](previews/youtube-mobile-crop.png). The requested brand frame is retained despite Google's advice against borders and frames.
+- [YouTube guidance](https://support.google.com/youtube/answer/10456525?hl=en) recommends 2560 × 1440, at most 6 MB, and a central 1235 × 338 safe area at the 2048 × 1152 minimum. Scaling by 1.25 yields 1543.75 × 422.5. The entire panel fits the conservative 1543 × 422 crop (generated at `.cache/artworks/previews/youtube-mobile-crop.png`). The requested brand frame is retained despite Google's advice against borders and frames.
 - [X guidance](https://help.x.com/en/managing-your-account/common-issues-when-uploading-profile-photo) recommends 1500 × 500. The panel leaves 307.5 px at the left for typical avatar placement and space above and below for cropping.
 - [LinkedIn guidance](https://www.linkedin.com/help/linkedin/answer/a568217/add-or-change-the-background-photo-on-your-profile) recommends 1584 × 396, PNG/JPG under 8 MB, and notes that browser dimensions affect appearance. The panel leaves approximately 372 px at the left, while live responsive avatar overlap remains unverified.
-- [Reddit community guidance](https://support.reddithelp.com/hc/en-us/articles/15484339588884-Banner) specifies at least 1072 × 128 desktop and 1080 × 128 mobile. The requested 1920 × 384 canvas is retained, with a smaller panel fitting the conservative [1920 × 227 central crop](previews/reddit-mobile-crop.png). This trades display size for preservation of the complete frame. Community guidance does not establish personal-profile compatibility.
+- [Reddit community guidance](https://support.reddithelp.com/hc/en-us/articles/15484339588884-Banner) specifies at least 1072 × 128 desktop and 1080 × 128 mobile. The requested 1920 × 384 canvas is retained, with a smaller panel fitting the conservative 1920 × 227 central crop (generated at `.cache/artworks/previews/reddit-mobile-crop.png`). This trades display size for preservation of the complete frame. Community guidance does not establish personal-profile compatibility.
 - The [Bluesky profile schema](https://github.com/bluesky-social/bsky/blob/main/lexicons/app/bsky/actor/profile.json) accepts PNG/JPEG banners up to 1,000,000 bytes. The export satisfies that cap, 1500 × 500 is the requested layout choice, and the schema does not establish crop behavior.
 - [Mastodon documentation](https://docs.joinmastodon.org/user/profile/) states that headers are downscaled to 1500 × 500, matching the export. Individual server and client overlays remain untested.
 

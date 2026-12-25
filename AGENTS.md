@@ -12,7 +12,7 @@ Keep only three root Markdown files: `AGENTS.md`, `DESIGN.md`, and [README.md](R
 - **Sync palette consumers**: [DESIGN.md](DESIGN.md) owns the 23 canonical hex colors across `checks/palette.yaml`, `README.md`, `screenshots/palette.svg`, `docs/assets/banner.svg`, and `fmind/www` `tests/browser.spec.cjs`.
 - **Meet contrast targets**: Maintain `4.5:1` text contrast and `3:1` control contrast with non-color cues.
 - **Generate CSS tokens**: Change design tokens in `DESIGN.md` only and regenerate `themes/css/fmind.css` and `themes/tailwind/fmind.css` via `mise run tokens`.
-- **Sync design.md version refs**: When bumping `npm:@google/design.md`, run `mise lock npm:@google/design.md` and update `@google/design.md@<version>` references.
+- **Generate derived files**: Run `mise run generate` after editing `DESIGN.md`, `checks/palette.yaml`, or `themes/mermaid/fmind.css` to sync terminal, TextMate, Zensical Mermaid, and SVG outputs.
 
 ### Ports and assets
 
@@ -44,7 +44,7 @@ Keep only three root Markdown files: `AGENTS.md`, `DESIGN.md`, and [README.md](R
 ## Layout
 
 - **`DESIGN.md` and `themes/`**: Canonical design system tokens and native app ports.
-- **`cmd/theme-ops/` and `internal/themeops/`**: Go 1.27 maintenance CLI, design linter wrapper, artwork generator, screenshot capture, and offline tests.
+- **`cmd/theme-ops/` and `internal/themeops/`**: Go 1.27 maintenance CLI, design linter and token compiler, artwork generator, screenshot capture, and offline tests.
 - **`checks/palette.yaml`**: Syntax and ANSI color role definitions.
 - **`artworks/`, `banners/`, `screenshots/`, `wallpapers/`**: Source inputs, standalone repo header banner (`docs/assets/banner.svg`), and rendered assets (`screenshots/mise.toml` pins Linux capture tools).
 - **`.agents/skills/`**: Repo workflows (`theme-port`, `theme-release`).

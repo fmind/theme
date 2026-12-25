@@ -205,7 +205,7 @@
       "yAxisLabelColor": "#595d62",
       "yAxisTickColor": "#595d62",
       "yAxisLineColor": "#595d62",
-      "plotColorPalette": "#174ea6,#e37400,#00636d,#681da8,#0d652d,#a50e0e"
+      "plotColorPalette": "#174ea6,#00636d,#934900,#681da8,#0d652d,#a50e0e"
     },
     "quadrant1Fill": "#d2e3fc",
     "quadrant2Fill": "#f1f3f4",
