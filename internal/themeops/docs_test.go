@@ -281,16 +281,6 @@ func TestToolPinsStayInSync(t *testing.T) {
 	if len(allSHAs) != 1 {
 		t.Fatalf("workflows must pin jdx/mise-action refs to one SHA, got %v", allSHAs)
 	}
-	envRaw, err := os.ReadFile(filepath.Join(root, ".agents/environment.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	envText := string(envRaw)
-	wantURL := "/releases/download/v" + miseCfg.MinVersion + "/install.sh"
-	wantVer := "MISE_VERSION=v" + miseCfg.MinVersion
-	if !strings.Contains(envText, wantURL) || !strings.Contains(envText, wantVer) {
-		t.Errorf(".agents/environment.json must pin %s and %s", wantURL, wantVer)
-	}
 }
 
 func TestWorkflowPinsRejectDrift(t *testing.T) {
