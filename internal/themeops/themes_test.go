@@ -412,6 +412,25 @@ func wcagContrast(a, b string) float64 {
 	return (l2 + 0.05) / (l1 + 0.05)
 }
 
+func resolveDesignColor(raw any, palette map[string]string) (string, error) {
+	s, ok := raw.(string)
+	if !ok || s == "" {
+		return "", fmt.Errorf("color reference must be a non-empty string, got %T", raw)
+	}
+	if name, ok := strings.CutPrefix(s, "{colors."); ok {
+		name, ok = strings.CutSuffix(name, "}")
+		if !ok {
+			return "", fmt.Errorf("malformed color reference %q", s)
+		}
+		hexVal, found := palette[name]
+		if !found {
+			return "", fmt.Errorf("unknown color reference %q", s)
+		}
+		return strings.ToLower(hexVal), nil
+	}
+	return "", fmt.Errorf("unexpected literal color %q (expected {colors.<name>})", s)
+}
+
 func TestPaletteContrastAndCoverage(t *testing.T) {
 	t.Parallel()
 	root, err := FindRoot()
@@ -424,7 +443,8 @@ func TestPaletteContrastAndCoverage(t *testing.T) {
 	}
 	parts := strings.SplitN(string(rawDesign), "---\n", 3)
 	var fm struct {
-		Colors map[string]string `yaml:"colors"`
+		Colors     map[string]string         `yaml:"colors"`
+		Components map[string]map[string]any `yaml:"components"`
 	}
 	if err := yaml.Unmarshal([]byte(parts[1]), &fm); err != nil {
 		t.Fatal(err)
@@ -432,6 +452,35 @@ func TestPaletteContrastAndCoverage(t *testing.T) {
 	colors := loadCanonicalColors(t, root)
 	if len(fm.Colors) != 23 || len(colors) != 23 {
 		t.Fatalf("DESIGN.md must define 23 unique colors, got %d entries / %d unique", len(fm.Colors), len(colors))
+	}
+
+	var checkedComponents int
+	for name, spec := range fm.Components {
+		rawFG, hasFG := spec["textColor"]
+		if !hasFG {
+			continue
+		}
+		fg, err := resolveDesignColor(rawFG, fm.Colors)
+		if err != nil {
+			t.Errorf("DESIGN.md component %q textColor: %v", name, err)
+			continue
+		}
+		rawBG, hasBG := spec["backgroundColor"]
+		if !hasBG {
+			rawBG = "{colors.canvas}"
+		}
+		bg, err := resolveDesignColor(rawBG, fm.Colors)
+		if err != nil {
+			t.Errorf("DESIGN.md component %q backgroundColor: %v", name, err)
+			continue
+		}
+		if ratio := wcagContrast(fg, bg); ratio < 4.5 {
+			t.Errorf("DESIGN.md component %q contrast(%s, %s) = %.2f, want >= 4.5", name, fg, bg, ratio)
+		}
+		checkedComponents++
+	}
+	if checkedComponents < 20 {
+		t.Fatalf("expected >= 20 text-bearing components checked in DESIGN.md, got %d", checkedComponents)
 	}
 
 	rawPal, err := os.ReadFile(filepath.Join(root, "checks/palette.yaml"))
