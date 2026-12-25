@@ -128,7 +128,7 @@
   set text(font: sans-font, size: size, fill: c.foreground)
   set par(leading: 0.65em)
   set raw(theme: code-theme)
-  show heading: set text(font: sans-font, weight: "bold", fill: c.foreground)
+  show heading: set text(font: sans-font, weight: "medium", fill: c.foreground)
   show heading.where(level: 1): set text(size: 20pt, fill: c.primary)
   show heading.where(level: 2): set text(size: 15pt, fill: c.primary)
   show heading.where(level: 3): set text(size: 12.5pt, fill: c.primary)

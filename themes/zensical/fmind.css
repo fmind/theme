@@ -47,9 +47,9 @@
   --md-typeset-del-color: #fad2cf;
   --md-typeset-kbd-color: #f1f3f4;
   --md-typeset-kbd-accent-color: #ffffff;
-  --md-typeset-kbd-border-color: #9aa0a6;
-  --md-typeset-table-color: #9aa0a6;
-  --md-typeset-table-color--light: #f1f3f4;
+  --md-typeset-kbd-border-color: #dadce0;
+  --md-typeset-table-color: #dadce0;
+  --md-typeset-table-color--light: #f8f9fa;
   --md-warning-fg-color: #202124;
   --md-warning-bg-color: #feefc3;
 

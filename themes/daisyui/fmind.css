@@ -5,17 +5,17 @@
   prefersdark: false;
   color-scheme: light;
 
-  /* Surfaces: white canvas, light gray panels, gray borders. */
+  /* Surfaces: white canvas, off-white surfaces, hairline gray borders. */
   --color-base-100: #ffffff;
-  --color-base-200: #f1f3f4;
-  --color-base-300: #9aa0a6;
+  --color-base-200: #f8f9fa;
+  --color-base-300: #dadce0;
   --color-base-content: #202124;
 
-  /* Dark blue is the single brand accent; purple is the secondary emphasis. */
+  /* Dark blue is the single brand accent; tonal pale blue carries secondary actions. */
   --color-primary: #174ea6;
   --color-primary-content: #ffffff;
-  --color-secondary: #681da8;
-  --color-secondary-content: #ffffff;
+  --color-secondary: #e8f0fe;
+  --color-secondary-content: #174ea6;
   --color-accent: #174ea6;
   --color-accent-content: #ffffff;
   --color-neutral: #202124;
@@ -32,7 +32,7 @@
   --color-error-content: #ffffff;
 
   /* Pills for badges and toggles, 8px fields, 16px cards; flat, without depth or noise. */
-  --radius-selector: 1rem;
+  --radius-selector: 9999px;
   --radius-field: 0.5rem;
   --radius-box: 1rem;
   --size-selector: 0.25rem;

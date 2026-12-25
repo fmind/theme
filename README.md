@@ -23,7 +23,7 @@ mindmap
       bat, delta, fzf
     Editors & Agents
       Neovim & VS Code
-      Antigravity & Copilot
+      Antigravity & Zed
       Pi & OpenCode
     Docs & Visuals
       CSS & Tailwind
@@ -95,12 +95,21 @@ Copy the target file under `themes/<tool>/` directly into your tool configuratio
 ### Themes
 
 - **Terminals**: [Alacritty](themes/alacritty/), [Ghostty](themes/ghostty/), [iTerm2](themes/iterm2/), [Kitty](themes/kitty/), [Prompt](themes/iterm2/README.md#prompt), [Terminal.app](themes/terminal-app/), [tmux](themes/tmux/), [Warp](themes/warp/), [WezTerm](themes/wezterm/), [Zellij](themes/zellij/).
-- **Shell and CLI**: [Atuin](themes/atuin/), [bat](themes/bat/), [btop](themes/btop/), [delta](themes/delta/), [dircolors](themes/dircolors/), [DuckDB](themes/duckdb/), [eza](themes/eza/), [Fastfetch](themes/fastfetch/), [fd](themes/dircolors/README.md#fd), [Fish](themes/fish/), [fzf](themes/fzf/), [Git](themes/git/), [GitHub CLI](themes/glamour/README.md#github-cli), [Glamour](themes/glamour/), [GNU grep](themes/grep/), [jq](themes/jq/), [k9s](themes/k9s/), [Lazydocker](themes/lazydocker/), [LazyGit](themes/lazygit/), [lsd](themes/lsd/), [man pages](themes/man-pages/), [pgcli](themes/pgcli/), [ripgrep](themes/ripgrep/), [Starship](themes/starship/), [Yazi](themes/yazi/), [zsh-syntax-highlighting](themes/zsh-syntax-highlighting/).
+- **Shell and CLI**: [Atuin](themes/atuin/), [bat](themes/bat/), [btop](themes/btop/), [delta](themes/delta/), [dircolors](themes/dircolors/), [DuckDB](themes/duckdb/), [eza](themes/eza/), [fd](themes/dircolors/README.md#fd), [Fish](themes/fish/), [fzf](themes/fzf/), [Git](themes/git/), [GitHub CLI](themes/glamour/README.md#github-cli), [Glamour](themes/glamour/), [GNU grep](themes/grep/), [jq](themes/jq/), [k9s](themes/k9s/), [Lazydocker](themes/lazydocker/), [LazyGit](themes/lazygit/), [lsd](themes/lsd/), [man pages](themes/man-pages/), [pgcli](themes/pgcli/), [ripgrep](themes/ripgrep/), [Starship](themes/starship/), [Yazi](themes/yazi/), [zsh-syntax-highlighting](themes/zsh-syntax-highlighting/).
 - **Editors**: [Cursor](themes/vscode/README.md#cursor), [Helix](themes/helix/), [JetBrains](themes/jetbrains/), [lualine](themes/lualine/), [Neovim](themes/nvim/), [Vim](themes/vim/), [VS Code](themes/vscode/), [Zed](themes/zed/).
-- **Coding agents**: [Antigravity App](themes/antigravity/), [Antigravity IDE](themes/vscode/README.md#antigravity), [Claude Code](themes/claude-code/), [GitHub Copilot CLI](themes/copilot/), [Hermes Agent](themes/hermes-agent/), [OpenCode](themes/opencode/), [Pi Coding Agent](themes/pi-coding-agent/), [T3 Code](themes/t3code/).
+- **Coding agents**: [Antigravity App](themes/antigravity/), [Antigravity IDE](themes/vscode/README.md#antigravity), [Hermes Agent](themes/hermes-agent/), [OpenCode](themes/opencode/), [Pi Coding Agent](themes/pi-coding-agent/), [T3 Code](themes/t3code/).
 - **Sites and docs**: [CSS](themes/css/), [daisyUI](themes/daisyui/), [Django Admin](themes/django-admin/), [highlight.js](themes/highlightjs/), [Material for MkDocs](themes/zensical/README.md#material-for-mkdocs), [Prism](themes/prism/), [Pygments](themes/pygments/), [Starlight](themes/astro-starlight/), [Tailwind CSS](themes/tailwind/), [Zensical](themes/zensical/).
 - **Data and diagrams**: [D2](themes/d2/), [JupyterLab](themes/jupyterlab/), [Matplotlib](themes/matplotlib/), [Mermaid](themes/mermaid/), [Streamlit](themes/streamlit/), [Typst](themes/typst/), [VHS](themes/vhs/).
 - **Interchange**: [Base16](themes/base16/), [Chrome](themes/chrome/), [Microsoft Edge](themes/chrome/README.md#microsoft-edge), [Vivaldi](themes/chrome/README.md#vivaldi).
+
+### Terminal delegation
+
+These tools need only a single preference to delegate colors to your Fmind terminal palette:
+
+- **Antigravity CLI (`agy`)**: keep `"colorScheme": "terminal"` in `~/.gemini/antigravity-cli/settings.json`.
+- **Claude Code**: run `/theme` and pick **Light (ANSI colors only)** (`"theme": "light-ansi"` in `~/.claude/settings.json`).
+- **Fastfetch**: set `"display": { "color": { "keys": "blue", "title": "green" } }` in `~/.config/fastfetch/config.jsonc`.
+- **GitHub Copilot CLI**: run `/settings theme default` (`"theme": "default"` in `~/.copilot/settings.json`).
 
 ## Development
 

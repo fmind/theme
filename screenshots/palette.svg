@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480" role="img" aria-labelledby="title desc">
 <title id="title">Fmind palette: colors and their roles</title>
-<desc id="desc">Background (custom): #FFFFFF; Panels: #F1F3F4; Body / punctuation: #202124; Muted text / controls (custom): #595D62; Decorative borders: #9AA0A6; Keywords / calls: #174EA6; Strings / success: #0D652D; Errors / deletions: #A50E0E; Literals (custom): #934900; Types (custom): #681DA8; Information (custom): #00636D; Blue fill / cursor: #4285F4; Green fill: #34A853; Cut marker: #EA4335; Warning accent: #E37400; Active / current match: #FBBC04; Selection: #D2E3FC; Added background: #CEEAD6; Deleted background: #FAD2CF; Change / search: #FEEFC3; Surface low (custom): #F8F9FA; Hairline (custom): #DADCE0; Brand wash (custom): #E8F0FE</desc>
+<desc id="desc">Background (custom): #FFFFFF; Panels: #F1F3F4; Body / punctuation: #202124; Muted (custom): #595D62; Decorative borders: #9AA0A6; Keywords / calls: #174EA6; Strings / success: #0D652D; Errors / deletions: #A50E0E; Literals (custom): #934900; Types (custom): #681DA8; Information (custom): #00636D; Blue fill / cursor: #4285F4; Green fill: #34A853; Cut marker: #EA4335; Warning accent: #E37400; Active / current match: #FBBC04; Selection: #D2E3FC; Added background: #CEEAD6; Deleted background: #FAD2CF; Change / search: #FEEFC3; Off-white (custom): #F8F9FA; Hairline gray (custom): #DADCE0; Pale blue (custom): #E8F0FE</desc>
 <rect width="960" height="480" fill="#ffffff"/>
 <rect x="12" y="16" width="40" height="48" fill="#FFFFFF" stroke="#9AA0A6"/>
 <text x="64" y="33" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Background (custom)</text>
@@ -63,12 +63,12 @@
 <text x="784" y="353" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Change / search</text>
 <text x="784" y="375" fill="#202124" font-family="Google Sans Code, monospace" font-size="14">#FEEFC3</text>
 <rect x="12" y="416" width="40" height="48" fill="#F8F9FA" stroke="#9AA0A6"/>
-<text x="64" y="433" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Surface low (custom)</text>
+<text x="64" y="433" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Off-white (custom)</text>
 <text x="64" y="455" fill="#202124" font-family="Google Sans Code, monospace" font-size="14">#F8F9FA</text>
 <rect x="252" y="416" width="40" height="48" fill="#DADCE0" stroke="#9AA0A6"/>
-<text x="304" y="433" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Hairline (custom)</text>
+<text x="304" y="433" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Hairline gray (custom)</text>
 <text x="304" y="455" fill="#202124" font-family="Google Sans Code, monospace" font-size="14">#DADCE0</text>
 <rect x="492" y="416" width="40" height="48" fill="#E8F0FE" stroke="#9AA0A6"/>
-<text x="544" y="433" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Brand wash (custom)</text>
+<text x="544" y="433" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Pale blue (custom)</text>
 <text x="544" y="455" fill="#202124" font-family="Google Sans Code, monospace" font-size="14">#E8F0FE</text>
 </svg>
