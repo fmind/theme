@@ -57,4 +57,4 @@ jobs:
         run: arbitre --online=strict --strict-exit
       - name: Audit documentation links online
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
-        run: lychee --include-fragments --no-progress --exclude-path screenshots/samples --exclude '^https://(help\.x\.com/|support\.reddithelp\.com/|www\.gnu\.org/software/(coreutils|grep)/)' --max-concurrency 8 --retry-wait-time 2 --timeout 15 --max-retries 2 --extensions md .
+        run: mise run secure:links

@@ -46,26 +46,26 @@ url_api = "https://api.github.com/repos/betterleaks/betterleaks/releases/assets/
 provenance = "cosign"
 
 [[tools.dprint]]
-version = "0.67.1"
+version = "0.67.2"
 backend = "aqua:dprint/dprint"
-specifiers = ["0.67.1"]
+specifiers = ["0.67.2"]
 
 [tools.dprint."platforms.linux-arm64"]
-checksum = "sha256:dc0552cdc704d35a2e107ea6fcc4be29204f591186ac23db0b9c24c7c6e8addd"
-url = "https://github.com/dprint/dprint/releases/download/0.67.1/dprint-aarch64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/872117670"
+checksum = "sha256:8044ecff93d4e2f1f4c1bc54eef59d2b2a6dbf04d2f7a1c363b7bc13726eaee6"
+url = "https://github.com/dprint/dprint/releases/download/0.67.2/dprint-aarch64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/917321779"
 provenance = "github-attestations"
 
 [tools.dprint."platforms.linux-x64"]
-checksum = "sha256:86871d5d944a9bd8d8827226ccf9620aa02c8e8165f98c1e6199a301ebb6e44b"
-url = "https://github.com/dprint/dprint/releases/download/0.67.1/dprint-x86_64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/872117657"
+checksum = "sha256:ad35291c4ebbb00541464f74ad47691e265e8d096f17d6a47ad32f853a75ab2b"
+url = "https://github.com/dprint/dprint/releases/download/0.67.2/dprint-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/917321795"
 provenance = "github-attestations"
 
 [tools.dprint."platforms.macos-arm64"]
-checksum = "sha256:49ff75bcaf8060fe291b9b10cb96ccf1e1aacaaf91e3a6c532a37620b0ef3dba"
-url = "https://github.com/dprint/dprint/releases/download/0.67.1/dprint-aarch64-apple-darwin.zip"
-url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/872117663"
+checksum = "sha256:81af5adc3d9e5a18a039946b5f2e8ae2f3f429e91b908a7c42b9ef7a962d653e"
+url = "https://github.com/dprint/dprint/releases/download/0.67.2/dprint-aarch64-apple-darwin.zip"
+url_api = "https://api.github.com/repos/dprint/dprint/releases/assets/917321778"
 provenance = "github-attestations"
 
 [[tools."github:linebender/resvg"]]
@@ -237,10 +237,10 @@ checksum = "sha256:61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6
 url = "https://nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz"
 
 [[tools."npm:@google/design.md"]]
-version = "0.4.0"
-aube = { path = ".mise/locks/npm-google-design-md/0.4.0", digest = "sha256:bcf08393bdd907144343fecd295c41fa67a4006de0928d7dd7e264c8ae617197" }
+version = "0.5.0"
+aube = { path = ".mise/locks/npm-google-design-md/0.5.0", digest = "sha256:3e630d141c2804c3f6ee8ae6c4991b50f7f04d1c99ebd3d24d795c2dd2996112" }
 backend = "npm:@google/design.md"
-specifiers = ["0.4.0"]
+specifiers = ["0.5.0"]
 
 [[tools.shellcheck]]
 version = "0.12.0"

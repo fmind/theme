@@ -3,7 +3,9 @@ package themeops
 import (
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -154,23 +156,38 @@ func workflowPins(relPath string, wf map[string]any) (map[string]bool, []string,
 	return shas, versions, nil
 }
 
+func parseXMLRoot(data []byte) (string, error) {
+	dec := xml.NewDecoder(bytes.NewReader(data))
+	var rootName string
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return "", err
+		}
+		if rootName == "" {
+			if start, ok := tok.(xml.StartElement); ok {
+				rootName = start.Name.Local
+			}
+		}
+	}
+	if rootName == "" {
+		return "", errors.New("missing XML root element")
+	}
+	return rootName, nil
+}
+
 func validateSVGXMLAndPalette(t *testing.T, path string, colors map[string]bool) string {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("read %s: %v", path, err)
 	}
-	dec := xml.NewDecoder(bytes.NewReader(data))
-	var rootName string
-	for {
-		tok, err := dec.Token()
-		if err != nil {
-			t.Fatalf("parse XML %s: %v", path, err)
-		}
-		if start, ok := tok.(xml.StartElement); ok {
-			rootName = start.Name.Local
-			break
-		}
+	rootName, err := parseXMLRoot(data)
+	if err != nil {
+		t.Fatalf("parse XML %s: %v", path, err)
 	}
 	if rootName != "svg" {
 		t.Fatalf("%s root element = %q, want svg", path, rootName)
@@ -263,6 +280,16 @@ func TestToolPinsStayInSync(t *testing.T) {
 	}
 	if len(allSHAs) != 1 {
 		t.Fatalf("workflows must pin jdx/mise-action refs to one SHA, got %v", allSHAs)
+	}
+	envRaw, err := os.ReadFile(filepath.Join(root, ".agents/environment.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	envText := string(envRaw)
+	wantURL := "/releases/download/v" + miseCfg.MinVersion + "/install.sh"
+	wantVer := "MISE_VERSION=v" + miseCfg.MinVersion
+	if !strings.Contains(envText, wantURL) || !strings.Contains(envText, wantVer) {
+		t.Errorf(".agents/environment.json must pin %s and %s", wantURL, wantVer)
 	}
 }
 

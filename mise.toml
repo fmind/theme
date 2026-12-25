@@ -32,7 +32,7 @@ TRIVY_NO_PROGRESS = "true"
 [tools]
 arbitre = "3.1.0"
 betterleaks = "2.0.3"
-dprint = "0.67.1"
+dprint = "0.67.2"
 go = "1.27.5"
 golangci-lint = "2.16.0"
 gotestsum = "1.13.0"
@@ -40,7 +40,7 @@ lefthook = "2.3.3"
 lychee = "0.24.2"
 # Node.js runs the design.md linter; mise locks its npm dependencies under .mise/locks/.
 node = "26.15.1"
-"npm:@google/design.md" = "0.4.0"
+"npm:@google/design.md" = "0.5.0"
 # Lints themes/**/*.sh and is used implicitly by arbitre to lint workflow run scripts.
 shellcheck = "0.12.0"
 # Scans .mise/locks/npm-google-design-md/*/aube-lock.yaml in secure and security.yml.
@@ -115,7 +115,7 @@ description = "Download Go modules and install Git hooks"
 run = ["go mod download", "lefthook install"]
 
 [tasks.screenshots]
-description = "Record the two terminal screenshots from synthetic inputs (Linux; requires Fontconfig, Chromium, and GoogleSansCode Nerd Font Mono)"
+description = "Record the two terminal screenshots from synthetic inputs (Linux; requires Fontconfig and GoogleSansCode Nerd Font Mono)"
 dir = "{{config_root}}/screenshots"
 depends = ["build:ops"]
 run = "mise exec -- {{config_root}}/{{vars.theme_ops}} screenshots"
@@ -128,8 +128,13 @@ run = [
   "{{vars.theme_ops}} audit-mise",
   "trivy --quiet --config trivy.yaml fs .",
   "arbitre --online=strict --strict-exit",
-  "lychee --include-fragments --no-progress --exclude-path screenshots/samples --exclude '^https://(help\\.x\\.com/|support\\.reddithelp\\.com/|www\\.gnu\\.org/software/(coreutils|grep)/)' --max-concurrency 8 --retry-wait-time 2 --timeout 15 --max-retries 2 --extensions md .",
+  { task = "secure:links" },
 ]
+
+[tasks."secure:links"]
+description = "Audit documentation links online"
+hide = true
+run = "lychee --include-fragments --no-progress --exclude-path screenshots/samples --exclude '^https://(help\\.x\\.com/|support\\.reddithelp\\.com/|www\\.gnu\\.org/software/(coreutils|grep)/)' --max-concurrency 8 --retry-wait-time 2 --timeout 15 --max-retries 2 --extensions md ."
 
 [tasks.test]
 description = "Run the offline test suite with the race detector"
@@ -142,12 +147,10 @@ depends = ["build:ops"]
 run = "{{vars.theme_ops}} design --write"
 
 [tasks.upgrade]
-description = "Upgrade Go deps, mise pins, GitHub Actions SHAs, and dprint plugins"
+description = "Upgrade Go deps, GitHub Actions SHAs, and dprint plugins"
 run = [
   "go get -u ./...",
   "go mod tidy",
-  "dot tool mise upgrade",
-  "dot tool mise upgrade --dir screenshots",
   "arbitre update --apply",
   "dprint config update --minimum-dependency-age P2D --yes",
 ]

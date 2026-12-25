@@ -10,9 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -23,85 +21,27 @@ const (
 )
 
 var (
-	screenshotTools = []string{"vhs", "ttyd", "ffmpeg", "bat", "fish", "nvim", "zellij"}
+	screenshotTools = []string{"vhs", "ffmpeg", "bat", "fish", "nvim", "zellij"}
 
-	// ThemeFiles maps config-relative destination paths to source paths under themes/.
-	ThemeFiles = map[string]string{
+	// themeFiles maps config-relative destination paths to source paths under themes/.
+	themeFiles = map[string]string{
 		"nvim/colors/fmind.lua":    "nvim/colors/fmind.lua",
 		"fish/themes/fmind.theme":  "fish/fmind.theme",
 		"bat/themes/fmind.tmTheme": "bat/fmind.tmTheme",
 		"zellij/themes/fmind.kdl":  "zellij/fmind.kdl",
 	}
 
-	// VHSTheme is the themes/-relative path to the VHS theme tape.
-	VHSTheme = "vhs/fmind.tape"
+	vhsTheme = "vhs/fmind.tape"
 
 	screenshotOutputs = []string{"zellij.png", "markdown.png"}
 )
 
-// ChromiumRevision parses a Playwright chromium-<rev> directory name, returning -1 if unrecognized.
-func ChromiumRevision(path string) int {
-	name := filepath.Base(filepath.Dir(filepath.Dir(path)))
-	num, ok := strings.CutPrefix(name, "chromium-")
-	if !ok {
-		return -1
+func runInProcessGroup(ctx context.Context, env []string, cwd string, args []string, timeout time.Duration, stderr io.Writer) error {
+	if stderr == nil {
+		stderr = io.Discard
 	}
-	rev, err := strconv.Atoi(num)
-	if err != nil {
-		return -1
-	}
-	return rev
-}
-
-// ResolveBrowser returns an absolute Chromium executable path without dereferencing wrapper symlinks.
-func ResolveBrowser(envPath string) (string, error) {
-	browser := envPath
-	if browser == "" {
-		browser = os.Getenv("VHS_CHROME_PATH")
-	}
-	if browser == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		matches, err := filepath.Glob(filepath.Join(home, ".cache/ms-playwright/chromium-*/chrome-linux*/chrome"))
-		if err != nil {
-			return "", err
-		}
-		if len(matches) > 0 {
-			slices.SortFunc(matches, func(a, b string) int {
-				return ChromiumRevision(a) - ChromiumRevision(b)
-			})
-			browser = matches[len(matches)-1]
-		}
-	}
-	if browser == "" || !isRegularFile(browser) {
-		return "", errors.New("set VHS_CHROME_PATH to Chromium or install Playwright Chromium before recording")
-	}
-	// Preserve symlinked wrapper names such as /snap/bin/chromium.
-	return filepath.Abs(browser)
-}
-
-func runInProcessGroup(ctx context.Context, env []string, cwd string, args []string, timeout time.Duration) error {
-	tctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	cmd := exec.CommandContext(tctx, args[0], args[1:]...) //nolint:gosec // G204: callers pass pinned screenshot binaries.
-	cmd.Env = env
-	cmd.Dir = cwd
-	cmd.Stdin = nil
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error {
-		return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-	}
-	runErr := cmd.Run()
-	if cmd.Process != nil {
-		// Ensure stray children in the session group are cleaned up even on normal exit.
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-	}
-	if runErr != nil {
-		return fmt.Errorf("%s failed: %w", filepath.Base(args[0]), runErr)
+	if _, err := execProcessGroup(ctx, env, cwd, args, timeout, stderr, stderr); err != nil {
+		return fmt.Errorf("%s failed: %w", filepath.Base(args[0]), err)
 	}
 	return nil
 }
@@ -116,7 +56,7 @@ func resolveScreenshotTools(ctx context.Context, root string) (map[string]string
 		}
 		if path != "" && filepath.Base(filepath.Dir(path)) == "shims" {
 			args := []string{"mise", "which", tool}
-			res, werr := runDesignOS(ctx, screenshotsDir, args, screenshotCheckTimeout)
+			res, werr := runCommand(ctx, screenshotsDir, args, screenshotCheckTimeout)
 			if werr != nil {
 				return nil, fmt.Errorf("mise which %s failed: %w", tool, werr)
 			}
@@ -139,7 +79,7 @@ func resolveScreenshotTools(ctx context.Context, root string) (map[string]string
 }
 
 func resolveScreenshotFont(ctx context.Context) (string, error) {
-	res, err := runDesignOS(ctx, "", []string{"fc-match", "-f", "%{file}", "GoogleSansCode Nerd Font Mono"}, screenshotCheckTimeout)
+	res, err := runCommand(ctx, "", []string{"fc-match", "-f", "%{file}", "GoogleSansCode Nerd Font Mono"}, screenshotCheckTimeout)
 	if err != nil {
 		return "", fmt.Errorf("fc-match failed: %w", err)
 	}
@@ -172,12 +112,12 @@ func stageFontsAndFixtures(root, work, home, fontPath string) error {
 		}
 	}
 	for _, face := range slices.Sorted(maps.Keys(faces)) {
-		if err := AtomicCopyFile(face, filepath.Join(fontsDir, filepath.Base(face))); err != nil {
+		if err := atomicCopyFile(face, filepath.Join(fontsDir, filepath.Base(face))); err != nil {
 			return err
 		}
 	}
 	for _, name := range []string{"editor.lua", "demo.tape"} {
-		if err := AtomicCopyFile(filepath.Join(root, "screenshots", name), filepath.Join(work, name)); err != nil {
+		if err := atomicCopyFile(filepath.Join(root, "screenshots", name), filepath.Join(work, name)); err != nil {
 			return err
 		}
 	}
@@ -186,19 +126,19 @@ func stageFontsAndFixtures(root, work, home, fontPath string) error {
 		return err
 	}
 	for _, sample := range samples {
-		if err := AtomicCopyFile(sample, filepath.Join(work, filepath.Base(sample))); err != nil {
+		if err := atomicCopyFile(sample, filepath.Join(work, filepath.Base(sample))); err != nil {
 			return err
 		}
 	}
-	return AtomicCopyFile(filepath.Join(root, "themes", filepath.FromSlash(VHSTheme)), filepath.Join(work, "theme.tape"))
+	return atomicCopyFile(filepath.Join(root, "themes", filepath.FromSlash(vhsTheme)), filepath.Join(work, "theme.tape"))
 }
 
-func stageScreenshotWorkspace(root, work string, binaries map[string]string, fontPath, browser string) ([]string, error) {
+func stageScreenshotWorkspace(root, work string, binaries map[string]string, fontPath string) ([]string, error) {
 	home := filepath.Join(work, "home")
 	config := filepath.Join(home, ".config")
-	for dest, src := range ThemeFiles {
+	for dest, src := range themeFiles {
 		target := filepath.Join(config, filepath.FromSlash(dest))
-		if err := AtomicCopyFile(filepath.Join(root, "themes", filepath.FromSlash(src)), target); err != nil {
+		if err := atomicCopyFile(filepath.Join(root, "themes", filepath.FromSlash(src)), target); err != nil {
 			return nil, err
 		}
 	}
@@ -244,7 +184,7 @@ bat --style=numbers --color=always preview.py
 `,
 	}
 	for dst, body := range filesToWrite {
-		if err := AtomicWriteFile(dst, []byte(body), 0o644); err != nil {
+		if err := atomicWriteFile(dst, []byte(body)); err != nil {
 			return nil, err
 		}
 	}
@@ -276,21 +216,16 @@ bat --style=numbers --color=always preview.py
 		"TZ=UTC",
 		"PS1=$ ",
 		"HISTFILE=" + os.DevNull,
-		"VHS_CHROME_PATH=" + browser,
 	}, nil
 }
 
 // CaptureScreenshots validates fixtures and records both terminal screenshots atomically in an isolated environment.
-func CaptureScreenshots(ctx context.Context, root string, stdout io.Writer) error {
+func CaptureScreenshots(ctx context.Context, root string, stdout, stderr io.Writer) error {
 	binaries, err := resolveScreenshotTools(ctx, root)
 	if err != nil {
 		return err
 	}
 	fontPath, err := resolveScreenshotFont(ctx)
-	if err != nil {
-		return err
-	}
-	browser, err := ResolveBrowser("")
 	if err != nil {
 		return err
 	}
@@ -300,17 +235,17 @@ func CaptureScreenshots(ctx context.Context, root string, stdout io.Writer) erro
 	}
 	defer func() { _ = os.RemoveAll(work) }()
 
-	env, err := stageScreenshotWorkspace(root, work, binaries, fontPath, browser)
+	env, err := stageScreenshotWorkspace(root, work, binaries, fontPath)
 	if err != nil {
 		return err
 	}
-	if err := runInProcessGroup(ctx, env, work, []string{binaries["nvim"], "--headless", "-u", "NONE", "-i", "NONE", "-l", "editor.lua"}, screenshotCheckTimeout); err != nil {
+	if err := runInProcessGroup(ctx, env, work, []string{binaries["nvim"], "--headless", "-u", "NONE", "-i", "NONE", "-l", "editor.lua"}, screenshotCheckTimeout, stderr); err != nil {
 		return err
 	}
-	if err := runInProcessGroup(ctx, env, work, []string{binaries["bat"], "cache", "--build"}, screenshotTimeout); err != nil {
+	if err := runInProcessGroup(ctx, env, work, []string{binaries["bat"], "cache", "--build"}, screenshotTimeout, stderr); err != nil {
 		return err
 	}
-	if err := runInProcessGroup(ctx, env, work, []string{binaries["vhs"], "validate", "demo.tape"}, screenshotCheckTimeout); err != nil {
+	if err := runInProcessGroup(ctx, env, work, []string{binaries["vhs"], "validate", "demo.tape"}, screenshotCheckTimeout, stderr); err != nil {
 		return err
 	}
 	defer func() {
@@ -325,7 +260,7 @@ func CaptureScreenshots(ctx context.Context, root string, stdout io.Writer) erro
 		cmd.Stderr = io.Discard
 		_ = cmd.Run()
 	}()
-	if err := runInProcessGroup(ctx, env, work, []string{binaries["vhs"], "demo.tape"}, screenshotTimeout); err != nil {
+	if err := runInProcessGroup(ctx, env, work, []string{binaries["vhs"], "demo.tape"}, screenshotTimeout, stderr); err != nil {
 		return err
 	}
 	for _, name := range screenshotOutputs {
@@ -334,7 +269,7 @@ func CaptureScreenshots(ctx context.Context, root string, stdout io.Writer) erro
 		}
 	}
 	for _, name := range screenshotOutputs {
-		if err := AtomicCopyFile(filepath.Join(work, name), filepath.Join(root, "screenshots", name)); err != nil {
+		if err := atomicCopyFile(filepath.Join(work, name), filepath.Join(root, "screenshots", name)); err != nil {
 			return err
 		}
 	}

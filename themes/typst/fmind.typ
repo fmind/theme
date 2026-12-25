@@ -13,12 +13,15 @@
 
 #let colors = (
   canvas: rgb("#ffffff"),
+  surface: rgb("#f8f9fa"),
   panel: rgb("#f1f3f4"),
+  hairline: rgb("#dadce0"),
   border: rgb("#9aa0a6"),
   muted: rgb("#595d62"),
   foreground: rgb("#202124"),
   primary: rgb("#174ea6"),
   focus: rgb("#4285f4"),
+  wash: rgb("#e8f0fe"),
   selection: rgb("#d2e3fc"),
   error: rgb("#a50e0e"),
   error-accent: rgb("#ea4335"),
@@ -55,8 +58,6 @@
   colors + palette
 }
 
-#let _resolve-palette = resolve-palette
-
 #let _current-palette() = resolve-palette(palette-state.get())
 
 #let resolve-color(c, col, fallback) = {
@@ -67,8 +68,6 @@
   }
   col
 }
-
-#let _resolve-color = resolve-color
 
 #let _plain-text(it) = {
   if it == none { return "" }
@@ -124,7 +123,7 @@
 // code blocks (bytes work both standalone and when imported from a package);
 // the default `none` keeps fenced blocks monochrome on palette colors instead of Typst's stock theme.
 #let fmind-doc(paper: "a4", margin: 24mm, size: 11pt, code-theme: none, palette: none, body) = {
-  let c = _resolve-palette(palette)
+  let c = resolve-palette(palette)
   set page(paper: paper, margin: margin, fill: c.canvas)
   set text(font: sans-font, size: size, fill: c.foreground)
   set par(leading: 0.65em)
@@ -166,8 +165,8 @@
 
 // Auto-sized canvas show rule for composed diagrams and illustrations.
 #let fmind-diagram(margin: 4pt, fill: auto, size: 11pt, palette: none, body) = {
-  let c = _resolve-palette(palette)
-  set page(width: auto, height: auto, margin: margin, fill: _resolve-color(c, fill, c.canvas))
+  let c = resolve-palette(palette)
+  set page(width: auto, height: auto, margin: margin, fill: resolve-color(c, fill, c.canvas))
   set text(font: sans-font, size: size, fill: c.foreground)
   set raw(theme: none)
   show link: set text(fill: c.primary)
@@ -180,7 +179,7 @@
 
 #let mono(body, fill: auto, weight: "bold") = _with-words(body, context {
   let c = _current-palette()
-  text(font: mono-fonts, weight: weight, fill: _resolve-color(c, fill, c.primary), body)
+  text(font: mono-fonts, weight: weight, fill: resolve-color(c, fill, c.primary), body)
 })
 
 #let section-label(body) = _with-words(body, context align(
@@ -197,7 +196,7 @@
 ) = _with-words(body, context {
   let c = _current-palette()
   box(
-    fill: _resolve-color(c, fill, c.canvas),
+    fill: resolve-color(c, fill, c.canvas),
     stroke: if stroke == auto { 1pt + c.border } else { stroke },
     radius: radius,
     inset: inset,
@@ -228,7 +227,7 @@
   let c = _current-palette()
   circle(
     radius: 8.5pt,
-    fill: _resolve-color(c, fill, c.primary),
+    fill: resolve-color(c, fill, c.primary),
     align(center + horizon, text(fill: c.canvas, weight: "bold", size: 9.5pt, str(n))),
   )
 })
@@ -260,7 +259,7 @@
   let c = _current-palette()
   box(
     width: width,
-    fill: _resolve-color(c, fill, c.selection),
+    fill: resolve-color(c, fill, c.selection),
     stroke: 1.6pt + c.primary,
     radius: radius,
     inset: inset,
@@ -376,7 +375,7 @@
   let c = _current-palette()
   box(
     width: width,
-    fill: _resolve-color(c, fill, c.selection),
+    fill: resolve-color(c, fill, c.selection),
     stroke: stroke,
     radius: 8pt,
     inset: (x: 10pt, y: 7pt),
@@ -423,7 +422,7 @@
   [#if step != none [#step] #caption #body],
   layout(size => context {
     let c = _current-palette()
-    let bg = _resolve-color(c, fill, c.canvas)
+    let bg = resolve-color(c, fill, c.canvas)
     let body-w = measure(width: size.width, body).width
     let raw-inset = if type(inset-x) == ratio {
       body-w * inset-x

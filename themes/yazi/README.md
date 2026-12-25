@@ -2,7 +2,7 @@
 
 Files: [fmind.toml](fmind.toml).
 
-Format: [Yazi theme.toml](https://yazi-rs.github.io/docs/configuration/theme) · [Yazi theme-light.toml preset](https://github.com/sxyazi/yazi/blob/main/yazi-config/preset/theme-light.toml)
+Format: [Yazi theme.toml](https://yazi-rs.github.io/docs/configuration/theme/) · [Yazi theme-light.toml preset](https://github.com/sxyazi/yazi/blob/main/yazi-config/preset/theme-light.toml)
 
 ## Installation
 

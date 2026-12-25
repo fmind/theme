@@ -4,7 +4,7 @@ Light CLI skin for Hermes Agent.
 
 Files: [fmind.yaml](fmind.yaml).
 
-Format: [Hermes Agent skins](https://hermes-agent.nousresearch.com/docs/user-guide/features/skins)
+Format: [Hermes Agent skins](https://hermesagent.com/docs/user-guide/features/skins)
 
 ## Installation
 

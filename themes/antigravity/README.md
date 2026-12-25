@@ -4,7 +4,7 @@ Fmind light UI and syntax theme plugin for Google Antigravity App (`v2.42.0+`).
 
 Files: [logo](assets/logo.svg), [plugin manifest](plugin.json), [theme](themes/fmind.json).
 
-Format: [Antigravity Custom Themes](https://antigravity.google/docs/themes?tab=app) · [Plugin Manifest Schema](https://antigravity.google/schemas/v1/plugin.json)
+Format: [Antigravity Custom Themes](https://antigravity.google/docs/themes/?tab=app) · [Plugin Manifest Schema](https://antigravity.google/schemas/v1/plugin.json)
 
 ## Installation
 

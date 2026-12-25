@@ -46,7 +46,6 @@ type auditVuln struct {
 	Source  struct {
 		Path string `json:"path"`
 	} `json:"source"`
-	hasFixed bool
 }
 
 func (v *auditVuln) UnmarshalJSON(data []byte) error {
@@ -69,7 +68,6 @@ func (v *auditVuln) UnmarshalJSON(data []byte) error {
 		return errors.New("vulnerability entry missing required tool, version, or id")
 	}
 	*v = auditVuln(parsed)
-	v.hasFixed = true
 	return nil
 }
 
@@ -79,14 +77,14 @@ type auditPayload struct {
 
 // RunMiseAudit audits the root and screenshots mise locks, warning on unfixed advisories and failing on fixable ones.
 func RunMiseAudit(ctx context.Context, root string, stderr io.Writer) error {
-	return runMiseAuditWith(ctx, root, []string{".", "screenshots"}, runDesignOS, stderr)
+	return runMiseAuditWith(ctx, root, []string{".", "screenshots"}, runCommand, stderr)
 }
 
 func runMiseAuditWith(
 	ctx context.Context,
 	root string,
 	dirs []string,
-	execFn CmdRunner,
+	execFn cmdRunner,
 	stderr io.Writer,
 ) error {
 	seen := make(map[string]struct{})
@@ -101,11 +99,7 @@ func runMiseAuditWith(
 		if err != nil {
 			return err
 		}
-		found, err := collectAuditFindings(dir, vulns, seen, stderr)
-		if err != nil {
-			return err
-		}
-		fixed = append(fixed, found...)
+		fixed = append(fixed, collectAuditFindings(dir, vulns, seen, stderr)...)
 	}
 	if len(fixed) > 0 {
 		for _, item := range fixed {
@@ -118,12 +112,9 @@ func runMiseAuditWith(
 	return nil
 }
 
-func collectAuditFindings(dir string, vulns []auditVuln, seen map[string]struct{}, stderr io.Writer) ([]string, error) {
+func collectAuditFindings(dir string, vulns []auditVuln, seen map[string]struct{}, stderr io.Writer) []string {
 	var fixed []string
 	for _, v := range vulns {
-		if !v.hasFixed {
-			return nil, fmt.Errorf("mise audit (%s): missing fixed field for %s %s %s", dir, v.Tool, v.Version, v.ID)
-		}
 		key := strings.Join([]string{v.Source.Path, v.Tool, v.Version, v.ID}, "\x00")
 		if v.Source.Path != "" {
 			if _, dup := seen[key]; dup {
@@ -139,7 +130,7 @@ func collectAuditFindings(dir string, vulns []auditVuln, seen map[string]struct{
 			_, _ = fmt.Fprintf(stderr, "warn: %s (unfixed)\n", desc)
 		}
 	}
-	return fixed, nil
+	return fixed
 }
 
 func nonEmptyStrings(items []string) []string {
@@ -152,7 +143,7 @@ func nonEmptyStrings(items []string) []string {
 	return out
 }
 
-func parseMiseAuditOutput(dir string, res CmdResult) ([]auditVuln, error) {
+func parseMiseAuditOutput(dir string, res cmdResult) ([]auditVuln, error) {
 	if res.ExitCode != 0 && res.ExitCode != 1 {
 		detail := diagnosticLine(res.Stderr)
 		if detail == "" {

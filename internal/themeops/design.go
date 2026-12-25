@@ -1,14 +1,12 @@
 package themeops
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -17,16 +15,6 @@ import (
 )
 
 const designTimeout = 30 * time.Second
-
-// CmdResult captures stdout, stderr, and exit code from a subprocess invocation.
-type CmdResult struct {
-	Stdout   string
-	Stderr   string
-	ExitCode int
-}
-
-// CmdRunner executes a subprocess with bounded timeout and closed stdin.
-type CmdRunner func(ctx context.Context, dir string, args []string, timeout time.Duration) (CmdResult, error)
 
 type designExport struct {
 	flags  []string
@@ -44,28 +32,9 @@ var defaultDesignExports = []designExport{
 	{flags: []string{"--format", "css-tailwind"}, relOut: "themes/tailwind/fmind.css"},
 }
 
-func runDesignOS(ctx context.Context, dir string, args []string, timeout time.Duration) (CmdResult, error) {
-	tctx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	cmd := exec.CommandContext(tctx, args[0], args[1:]...) //nolint:gosec // G204: callers pass fixed repository commands.
-	cmd.Dir = dir
-	cmd.Stdin = nil
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	err := cmd.Run()
-	if err == nil {
-		return CmdResult{Stdout: stdout.String(), Stderr: stderr.String(), ExitCode: 0}, nil
-	}
-	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
-		return CmdResult{Stdout: stdout.String(), Stderr: stderr.String(), ExitCode: exitErr.ExitCode()}, nil
-	}
-	return CmdResult{}, err
-}
-
 // RunDesign lints DESIGN.md and verifies or regenerates CSS and Tailwind token files.
 func RunDesign(ctx context.Context, root string, write bool, stderr io.Writer) error {
-	return runDesignWith(ctx, root, write, defaultDesignExports, runDesignOS, stderr)
+	return runDesignWith(ctx, root, write, defaultDesignExports, runCommand, stderr)
 }
 
 func runDesignWith(
@@ -73,7 +42,7 @@ func runDesignWith(
 	root string,
 	write bool,
 	exports []designExport,
-	execFn CmdRunner,
+	execFn cmdRunner,
 	stderr io.Writer,
 ) error {
 	designPath := filepath.Join(root, "DESIGN.md")
@@ -99,7 +68,7 @@ func runDesignWith(
 	return nil
 }
 
-func writeDesignExports(ctx context.Context, root, designPath string, exports []designExport, execFn CmdRunner) error {
+func writeDesignExports(ctx context.Context, root, designPath string, exports []designExport, execFn cmdRunner) error {
 	rendered := make([]string, len(exports))
 	for i, exp := range exports {
 		out, err := exportDesignToken(ctx, root, designPath, exp, execFn)
@@ -110,14 +79,14 @@ func writeDesignExports(ctx context.Context, root, designPath string, exports []
 	}
 	for i, exp := range exports {
 		target := filepath.Join(root, filepath.FromSlash(exp.relOut))
-		if err := AtomicWriteFile(target, []byte(rendered[i]), 0o644); err != nil {
+		if err := atomicWriteFile(target, []byte(rendered[i])); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func checkDesignExports(ctx context.Context, root, designPath string, exports []designExport, execFn CmdRunner, stderr io.Writer) (bool, error) {
+func checkDesignExports(ctx context.Context, root, designPath string, exports []designExport, execFn cmdRunner, stderr io.Writer) (bool, error) {
 	stale := false
 	for _, exp := range exports {
 		expected, err := exportDesignToken(ctx, root, designPath, exp, execFn)
@@ -140,7 +109,7 @@ func checkDesignExports(ctx context.Context, root, designPath string, exports []
 	return stale, nil
 }
 
-func exportDesignToken(ctx context.Context, root, designPath string, exp designExport, execFn CmdRunner) (string, error) {
+func exportDesignToken(ctx context.Context, root, designPath string, exp designExport, execFn cmdRunner) (string, error) {
 	args := append([]string{"design.md", "export"}, exp.flags...)
 	args = append(args, designPath)
 	res, err := execFn(ctx, root, args, designTimeout)
@@ -153,7 +122,7 @@ func exportDesignToken(ctx context.Context, root, designPath string, exp designE
 	return res.Stdout, nil
 }
 
-func lintDesignMD(ctx context.Context, root, designPath string, execFn CmdRunner) ([]designFinding, error) {
+func lintDesignMD(ctx context.Context, root, designPath string, execFn cmdRunner) ([]designFinding, error) {
 	args := []string{"design.md", "lint", designPath}
 	res, err := execFn(ctx, root, args, designTimeout)
 	if err != nil {

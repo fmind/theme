@@ -6,16 +6,21 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"encoding/xml"
 	"errors"
+	"image"
+	"image/color"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/go-text/typesetting/font"
+	"github.com/go-text/typesetting/harfbuzz"
 	"github.com/google/go-cmp/cmp"
 )
 
@@ -24,19 +29,19 @@ func TestRunDesignPaths(t *testing.T) {
 	root := t.TempDir()
 	cssOut := filepath.Join(root, "themes/css/fmind.css")
 	twOut := filepath.Join(root, "themes/tailwind/fmind.css")
-	if err := AtomicWriteFile(cssOut, []byte("/* css */\n"), 0o644); err != nil {
+	if err := atomicWriteFile(cssOut, []byte("/* css */\n")); err != nil {
 		t.Fatal(err)
 	}
-	if err := AtomicWriteFile(twOut, []byte("/* tw */\n"), 0o644); err != nil {
+	if err := atomicWriteFile(twOut, []byte("/* tw */\n")); err != nil {
 		t.Fatal(err)
 	}
-	if err := AtomicWriteFile(filepath.Join(root, "DESIGN.md"), []byte("---\ncolors: {}\n---\n"), 0o644); err != nil {
+	if err := atomicWriteFile(filepath.Join(root, "DESIGN.md"), []byte("---\ncolors: {}\n---\n")); err != nil {
 		t.Fatal(err)
 	}
 
-	makeExec := func(responses ...CmdResult) CmdRunner {
+	makeExec := func(responses ...cmdResult) cmdRunner {
 		idx := 0
-		return func(context.Context, string, []string, time.Duration) (CmdResult, error) {
+		return func(context.Context, string, []string, time.Duration) (cmdResult, error) {
 			r := responses[idx]
 			idx++
 			return r, nil
@@ -49,33 +54,33 @@ func TestRunDesignPaths(t *testing.T) {
 
 	var errBuf bytes.Buffer
 	if err := runDesignWith(t.Context(), root, false, defaultDesignExports, makeExec(
-		CmdResult{Stdout: lintInfo, ExitCode: 0},
-		CmdResult{Stdout: "/* css */\n", ExitCode: 0},
-		CmdResult{Stdout: "/* tw */\n", ExitCode: 0},
+		cmdResult{Stdout: lintInfo, ExitCode: 0},
+		cmdResult{Stdout: "/* css */\n", ExitCode: 0},
+		cmdResult{Stdout: "/* tw */\n", ExitCode: 0},
 	), &errBuf); err != nil {
 		t.Fatalf("expected clean design check, got %v", err)
 	}
 
 	errBuf.Reset()
 	if err := runDesignWith(t.Context(), root, false, defaultDesignExports, makeExec(
-		CmdResult{Stdout: lintWarn, ExitCode: 0},
-		CmdResult{Stdout: "/* css */\n", ExitCode: 0},
-		CmdResult{Stdout: "/* tw */\n", ExitCode: 0},
+		cmdResult{Stdout: lintWarn, ExitCode: 0},
+		cmdResult{Stdout: "/* css */\n", ExitCode: 0},
+		cmdResult{Stdout: "/* tw */\n", ExitCode: 0},
 	), &errBuf); err == nil || !strings.Contains(errBuf.String(), "DESIGN.md warning [contrast]: low") {
 		t.Fatalf("expected warning failure, err=%v stderr=%q", err, errBuf.String())
 	}
 
 	errBuf.Reset()
 	if err := runDesignWith(t.Context(), root, false, defaultDesignExports, makeExec(
-		CmdResult{Stdout: lintErr, ExitCode: 1},
-		CmdResult{Stdout: "/* stale css */\n", ExitCode: 0},
-		CmdResult{Stdout: "/* tw */\n", ExitCode: 0},
+		cmdResult{Stdout: lintErr, ExitCode: 1},
+		cmdResult{Stdout: "/* stale css */\n", ExitCode: 0},
+		cmdResult{Stdout: "/* tw */\n", ExitCode: 0},
 	), &errBuf); err == nil || !strings.Contains(errBuf.String(), "DESIGN.md error [broken-ref]: missing") || !strings.Contains(errBuf.String(), "themes/css/fmind.css is out of date") {
 		t.Fatalf("expected lint+stale failure, err=%v stderr=%q", err, errBuf.String())
 	}
 
 	// Operational exit 1 (non-JSON or info-only or null findings) fails closed.
-	for _, bad := range []CmdResult{
+	for _, bad := range []cmdResult{
 		{Stdout: "", Stderr: "ENOENT: missing", ExitCode: 1},
 		{Stdout: lintInfo, Stderr: "err", ExitCode: 1},
 		{Stdout: `{"findings":null}`, Stderr: "err", ExitCode: 1},
@@ -90,8 +95,8 @@ func TestRunDesignPaths(t *testing.T) {
 
 	// --write stages both exports and leaves both files intact if the second export fails.
 	err := runDesignWith(t.Context(), root, true, defaultDesignExports, makeExec(
-		CmdResult{Stdout: "/* new css */\n", ExitCode: 0},
-		CmdResult{Stderr: "export failed", ExitCode: 1},
+		cmdResult{Stdout: "/* new css */\n", ExitCode: 0},
+		cmdResult{Stderr: "export failed", ExitCode: 1},
 	), &errBuf)
 	if err == nil || !strings.Contains(err.Error(), "export failed") {
 		t.Fatalf("expected second export failure, got %v", err)
@@ -101,8 +106,8 @@ func TestRunDesignPaths(t *testing.T) {
 		t.Fatalf("css file mutated on partial write failure: %q", string(gotCSS))
 	}
 	err = runDesignWith(t.Context(), root, true, defaultDesignExports, makeExec(
-		CmdResult{Stdout: "/* new css */\n", ExitCode: 0},
-		CmdResult{Stdout: "/* new tw */\n", ExitCode: 0},
+		cmdResult{Stdout: "/* new css */\n", ExitCode: 0},
+		cmdResult{Stdout: "/* new tw */\n", ExitCode: 0},
 	), &errBuf)
 	if err != nil {
 		t.Fatalf("expected write success, got %v", err)
@@ -116,10 +121,10 @@ func TestRunDesignPaths(t *testing.T) {
 
 func TestRunMiseAuditPaths(t *testing.T) {
 	t.Parallel()
-	makeExec := func(byDir map[string]CmdResult, runErr error) CmdRunner {
-		return func(_ context.Context, _ string, args []string, _ time.Duration) (CmdResult, error) {
+	makeExec := func(byDir map[string]cmdResult, runErr error) cmdRunner {
+		return func(_ context.Context, _ string, args []string, _ time.Duration) (cmdResult, error) {
 			if runErr != nil {
-				return CmdResult{}, runErr
+				return cmdResult{}, runErr
 			}
 			return byDir[args[2]], nil
 		}
@@ -127,7 +132,7 @@ func TestRunMiseAuditPaths(t *testing.T) {
 
 	// Clean exit 0 passes.
 	var errBuf bytes.Buffer
-	if err := runMiseAuditWith(t.Context(), t.TempDir(), []string{".", "screenshots"}, makeExec(map[string]CmdResult{
+	if err := runMiseAuditWith(t.Context(), t.TempDir(), []string{".", "screenshots"}, makeExec(map[string]cmdResult{
 		".":           {Stdout: `{"vulnerabilities":[]}`, ExitCode: 0},
 		"screenshots": {Stdout: `{"vulnerabilities":[]}`, ExitCode: 0},
 	}, nil), &errBuf); err != nil {
@@ -135,21 +140,21 @@ func TestRunMiseAuditPaths(t *testing.T) {
 	}
 
 	// Exit 1 with empty vulnerabilities fails closed.
-	if err := runMiseAuditWith(t.Context(), t.TempDir(), []string{"."}, makeExec(map[string]CmdResult{
+	if err := runMiseAuditWith(t.Context(), t.TempDir(), []string{"."}, makeExec(map[string]cmdResult{
 		".": {Stdout: `{"vulnerabilities":[]}`, Stderr: "rate limited", ExitCode: 1},
 	}, nil), &errBuf); err == nil || !strings.Contains(err.Error(), "empty vulnerabilities") {
 		t.Fatalf("expected empty-vulns fail-closed error, got %v", err)
 	}
 
 	// Invalid JSON preserves exit code and stderr.
-	if err := runMiseAuditWith(t.Context(), t.TempDir(), []string{"."}, makeExec(map[string]CmdResult{
+	if err := runMiseAuditWith(t.Context(), t.TempDir(), []string{"."}, makeExec(map[string]cmdResult{
 		".": {Stdout: "", Stderr: "network unreachable", ExitCode: 1},
 	}, nil), &errBuf); err == nil || !strings.Contains(err.Error(), "network unreachable") {
 		t.Fatalf("expected stderr preserved on invalid JSON, got %v", err)
 	}
 
 	// Missing "fixed" key fails closed instead of downgrading to warning.
-	if err := runMiseAuditWith(t.Context(), t.TempDir(), []string{"."}, makeExec(map[string]CmdResult{
+	if err := runMiseAuditWith(t.Context(), t.TempDir(), []string{"."}, makeExec(map[string]cmdResult{
 		".": {Stdout: `{"vulnerabilities":[{"tool":"python","version":"3.15.3","id":"CVE-1"}]}`, ExitCode: 1},
 	}, nil), &errBuf); err == nil || !strings.Contains(err.Error(), "fixed") {
 		t.Fatalf("expected missing fixed key failure, got %v", err)
@@ -158,7 +163,7 @@ func TestRunMiseAuditPaths(t *testing.T) {
 	// Unfixed advisory warns once when inherited by screenshots.
 	unfixedJSON := `{"vulnerabilities":[{"tool":"node","version":"26.15.0","id":"CVE-2026-1","fixed":[],"source":{"path":"/repo/mise.toml"}}]}`
 	errBuf.Reset()
-	if err := runMiseAuditWith(t.Context(), t.TempDir(), []string{".", "screenshots"}, makeExec(map[string]CmdResult{
+	if err := runMiseAuditWith(t.Context(), t.TempDir(), []string{".", "screenshots"}, makeExec(map[string]cmdResult{
 		".":           {Stdout: unfixedJSON, ExitCode: 1},
 		"screenshots": {Stdout: unfixedJSON, ExitCode: 1},
 	}, nil), &errBuf); err != nil {
@@ -172,7 +177,7 @@ func TestRunMiseAuditPaths(t *testing.T) {
 	for _, fixedVal := range []string{`["26.15.1"]`, `"26.15.1"`} {
 		errBuf.Reset()
 		body := `{"vulnerabilities":[{"tool":"node","version":"26.15.0","id":"CVE-2026-2","fixed":` + fixedVal + `}]}`
-		err := runMiseAuditWith(t.Context(), t.TempDir(), []string{"."}, makeExec(map[string]CmdResult{
+		err := runMiseAuditWith(t.Context(), t.TempDir(), []string{"."}, makeExec(map[string]cmdResult{
 			".": {Stdout: body, ExitCode: 1},
 		}, nil), &errBuf)
 		if err == nil || !strings.Contains(errBuf.String(), "fixed in 26.15.1") {
@@ -200,7 +205,7 @@ func TestArtworkManifestAndVariants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var manifest ArtworkManifest
+	var manifest artworkManifest
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -232,16 +237,16 @@ func TestArtworkManifestAndVariants(t *testing.T) {
 		t.Fatalf("manifest inputs mismatch (-want +got):\n%s", diff)
 	}
 
-	if len(manifest.Exports) != len(Variants) {
-		t.Fatalf("manifest exports = %d, want %d", len(manifest.Exports), len(Variants))
+	if len(manifest.Exports) != len(variants) {
+		t.Fatalf("manifest exports = %d, want %d", len(manifest.Exports), len(variants))
 	}
 	manifestAssets := make([]string, 0, len(manifest.Exports)*2)
 	for i, rec := range manifest.Exports {
-		v := Variants[i]
+		v := variants[i]
 		if rec.File != v.Name+".png" || rec.SVG != v.Name+".svg" || rec.Width != v.Width || rec.Height != v.Height {
 			t.Errorf("variant %d mismatch: got %+v, want %+v", i, rec, v)
 		}
-		wantPanel := v.PanelGeometry()
+		wantPanel := v.panelGeometry()
 		for j := range 4 {
 			if math.Abs(rec.Panel[j]-wantPanel[j]) > 1e-6 {
 				t.Errorf("%s panel[%d] = %v, want %v", rec.File, j, rec.Panel[j], wantPanel[j])
@@ -262,17 +267,9 @@ func TestArtworkManifestAndVariants(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		dec := xml.NewDecoder(bytes.NewReader(svgBytes))
-		var rootTag string
-		for {
-			tok, err := dec.Token()
-			if err != nil {
-				t.Fatalf("parse %s: %v", rec.SVG, err)
-			}
-			if se, ok := tok.(xml.StartElement); ok {
-				rootTag = se.Name.Local
-				break
-			}
+		rootTag, err := parseXMLRoot(svgBytes)
+		if err != nil {
+			t.Fatalf("parse %s: %v", rec.SVG, err)
 		}
 		if rootTag != "svg" {
 			t.Errorf("%s root tag = %q, want svg", rec.SVG, rootTag)
@@ -297,31 +294,162 @@ func TestScreenshotHelpers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, src := range ThemeFiles {
+	for _, src := range themeFiles {
 		if !isRegularFile(filepath.Join(root, "themes", filepath.FromSlash(src))) {
 			t.Errorf("themes/%s missing", src)
 		}
 	}
-	if !isRegularFile(filepath.Join(root, "themes", filepath.FromSlash(VHSTheme))) {
-		t.Errorf("themes/%s missing", VHSTheme)
+	if !isRegularFile(filepath.Join(root, "themes", filepath.FromSlash(vhsTheme))) {
+		t.Errorf("themes/%s missing", vhsTheme)
 	}
-	if got := ChromiumRevision("cache/chromium-1200/chrome-linux/chrome"); got != 1200 {
-		t.Errorf("ChromiumRevision valid = %d, want 1200", got)
+}
+
+func TestQuantizeToPaletted256Deterministic(t *testing.T) {
+	t.Parallel()
+	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for y := range 64 {
+		for x := range 64 {
+			switch {
+			case x < 4 && y < 4:
+				// Near-artworkBG pixels exercise background snapping.
+				img.SetRGBA(x, y, color.RGBA{R: 0xfb, G: 0xfc, B: 0xfd, A: 0xff})
+			case (x+y)%2 == 0:
+				img.SetRGBA(x, y, color.RGBA{R: uint8(x * 4), G: uint8(y * 4), B: 0xa6, A: 0xff})
+			default:
+				img.SetRGBA(x, y, color.RGBA{R: uint8(y * 4), G: uint8(x * 4), B: 0x4e, A: 0xff})
+			}
+		}
 	}
-	if got := ChromiumRevision("cache/custom/chrome-linux/chrome"); got != -1 {
-		t.Errorf("ChromiumRevision invalid = %d, want -1", got)
+	var baseline []byte
+	for i := range 5 {
+		pal := quantizeToPaletted256(img)
+		if len(pal.Palette) > 256 {
+			t.Fatalf("palette length = %d, want <= 256", len(pal.Palette))
+		}
+		encoded, err := encodeOpaquePNG(pal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			baseline = encoded
+			continue
+		}
+		if !bytes.Equal(baseline, encoded) {
+			t.Fatalf("quantizeToPaletted256 output differed on run %d", i+1)
+		}
 	}
+}
+
+func TestLetteringProducesValidSVG(t *testing.T) {
+	t.Parallel()
+	root, err := FindRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fontBytes, err := os.ReadFile(filepath.Join(root, "artworks/GoogleSans-Bold.ttf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	face, err := font.ParseTTF(bytes.NewReader(fontBytes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := lettering("fmind.dev", 0, 0, 400, artworkBlue, face, harfbuzz.NewFont(face))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootTag, err := parseXMLRoot([]byte(out))
+	if err != nil {
+		t.Fatalf("parseXMLRoot lettering: %v", err)
+	}
+	if rootTag != "g" {
+		t.Errorf("lettering root tag = %q, want g", rootTag)
+	}
+	if !strings.Contains(out, `<path d="M`) {
+		t.Errorf("lettering output missing path outline: %.80s", out)
+	}
+}
+
+func TestRunCommandTimeoutReturnsDeadlineExceeded(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	pidFile := filepath.Join(dir, "child.pid")
+	start := time.Now()
+	_, err := runCommand(t.Context(), dir, []string{"sh", "-c", "sleep 10 & echo $! > child.pid; wait"}, 150*time.Millisecond)
+	elapsed := time.Since(start)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("runCommand timeout err = %v, want context.DeadlineExceeded", err)
+	}
+	if elapsed >= time.Second {
+		t.Fatalf("runCommand timeout elapsed = %s, want < 1s (process group kill should not wait for WaitDelay)", elapsed)
+	}
+	rawPID, rerr := os.ReadFile(pidFile)
+	if rerr != nil {
+		t.Fatalf("read child pid: %v", rerr)
+	}
+	pid, perr := strconv.Atoi(strings.TrimSpace(string(rawPID)))
+	if perr != nil {
+		t.Fatalf("parse child pid %q: %v", string(rawPID), perr)
+	}
+	deadline := time.Now().Add(300 * time.Millisecond)
+	for {
+		kerr := syscall.Kill(pid, 0)
+		if errors.Is(kerr, syscall.ESRCH) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("child sleep pid %d still alive after timeout (err=%v)", pid, kerr)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestFSAndDiagnosticHelpers(t *testing.T) {
+	t.Parallel()
 	tmp := t.TempDir()
-	realBin := filepath.Join(tmp, "snap")
-	if err := os.WriteFile(realBin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+	dst := filepath.Join(tmp, "secret.txt")
+	if err := os.WriteFile(dst, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	wrapper := filepath.Join(tmp, "chromium")
-	if err := os.Symlink(realBin, wrapper); err != nil {
+	if err := atomicWriteFile(dst, []byte("new")); err != nil {
 		t.Fatal(err)
 	}
-	got, err := ResolveBrowser(wrapper)
-	if err != nil || got != wrapper {
-		t.Fatalf("ResolveBrowser symlink = (%q, %v), want %q", got, err, wrapper)
+	info, err := os.Stat(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("atomicWriteFile perm = %o, want 600", info.Mode().Perm())
+	}
+
+	copied := filepath.Join(tmp, "copied.txt")
+	if err := os.WriteFile(copied, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := atomicCopyFile(dst, copied); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(copied)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "new" {
+		t.Errorf("atomicCopyFile content = %q, want %q", string(got), "new")
+	}
+	info, err = os.Stat(copied)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("atomicCopyFile perm = %o, want 600", info.Mode().Perm())
+	}
+
+	if _, err := findRootFrom(tmp); err == nil {
+		t.Error("expected findRootFrom on empty temp dir to fail")
+	}
+	long := "  hello\n\t" + strings.Repeat("a", maxDiagnosticLen+20) + "  "
+	diag := diagnosticLine(long)
+	if !strings.HasPrefix(diag, "hello ") || !strings.HasSuffix(diag, "...") || len(diag) != maxDiagnosticLen+3 {
+		t.Errorf("diagnosticLine unexpected result: len=%d val=%.40s...%s", len(diag), diag, diag[len(diag)-10:])
 	}
 }

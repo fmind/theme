@@ -5,11 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"encoding/xml"
+	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -25,15 +25,20 @@ import (
 )
 
 var (
-	semverRe    = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
-	hexRunRe    = regexp.MustCompile(`(?i)#([0-9a-f]{8}|[0-9a-f]{6})`)
-	bareHex6Re  = regexp.MustCompile(`[0-9a-fA-F]{6}`)
-	sgrRGBRe    = regexp.MustCompile(`(?:38|48|58)(?:;2;|:2::?)(\d{1,3})[;:](\d{1,3})[;:](\d{1,3})`)
-	sgrANSIRe   = regexp.MustCompile(`(?:\\e|\\E|\\033|\\x1[bB])\[([0-9;:]+)m`)
-	sgrEnvRe    = regexp.MustCompile(`\b(LS_COLORS|GREP_COLORS|JQ_COLORS)=\$?['"]([^'"]+)['"]`)
-	ripgrepRGB  = regexp.MustCompile(`(?:fg|bg):(\d{1,3}),(\d{1,3}),(\d{1,3})`)
-	cssRGBRe    = regexp.MustCompile(`rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})(?:\s*[,/][^)]*)?\)`)
-	bareHexFile = map[string]bool{
+	semverRe         = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
+	hexRunRe         = regexp.MustCompile(`(?i)#([0-9a-f]{8}|[0-9a-f]{6})`)
+	bareHex6Re       = regexp.MustCompile(`[0-9a-fA-F]{6}`)
+	sgrRGBRe         = regexp.MustCompile(`(?:38|48|58)(?:;2;|:2::?)(\d{1,3})[;:](\d{1,3})[;:](\d{1,3})`)
+	sgrANSIRe        = regexp.MustCompile(`(?:\\e|\\E|\\033|\\x1[bB])\[([0-9;:]+)m`)
+	sgrEnvRe         = regexp.MustCompile(`\b(LS_COLORS|GREP_COLORS|JQ_COLORS)=\$?['"]([^'"]+)['"]`)
+	ripgrepRGB       = regexp.MustCompile(`(?:fg|bg):(\d{1,3}),(\d{1,3}),(\d{1,3})`)
+	cssRGBRe         = regexp.MustCompile(`rgba?\(\s*(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*[,/][^)]*)?\)`)
+	pygmentsColorRe  = regexp.MustCompile(`^\s+[a-z_]+_color\s*=\s*"#[0-9a-fA-F]{6}"$`)
+	pygmentsEntryRe  = regexp.MustCompile(`^\s+[A-Z][A-Za-z.]*:\s*"([^"]+)",$`)
+	pygmentsTokenRe  = regexp.MustCompile(`^(?:no)?(?:bold|italic|underline)$|^(?:bg:|border:)?#[0-9a-fA-F]{6}$`)
+	typstColorsRe    = regexp.MustCompile(`(?s)#let colors = \((.*?)\n\)`)
+	typstColorItemRe = regexp.MustCompile(`([a-z-]+):\s*rgb\("(#[0-9a-fA-F]{6})"\)`)
+	bareHexFile      = map[string]bool{
 		"themes/base16/fmind.yaml":         true,
 		"themes/fish/fmind.theme":          true,
 		"themes/jetbrains/fmind.icls":      true,
@@ -470,13 +475,7 @@ func TestReleaseVersionsConsistent(t *testing.T) {
 	texts := parseAllThemeTexts(t, root)
 	var checked []string
 	var expected string
-	for _, rel := range slices.Sorted(func(yield func(string) bool) {
-		for k := range texts {
-			if !yield(k) {
-				return
-			}
-		}
-	}) {
+	for _, rel := range slices.Sorted(maps.Keys(texts)) {
 		text := texts[rel]
 		if !isJSONTheme(rel, text) {
 			continue
@@ -498,6 +497,82 @@ func TestReleaseVersionsConsistent(t *testing.T) {
 	}
 	if diff := cmp.Diff(releaseManifests, checked); diff != "" {
 		t.Fatalf("release manifests mismatch (-want +got):\n%s", diff)
+	}
+}
+
+func validatePygmentsStyle(text string) error {
+	for _, marker := range []string{"class FmindStyle(Style):", `name = "Fmind"`, "background_color = "} {
+		if !strings.Contains(text, marker) {
+			return fmt.Errorf("missing %q", marker)
+		}
+	}
+	beforeStyles, after, ok := strings.Cut(text, "styles = {")
+	if !ok {
+		return errors.New("missing styles block")
+	}
+	for line := range strings.SplitSeq(beforeStyles, "\n") {
+		if strings.Contains(line, "_color") && !pygmentsColorRe.MatchString(line) {
+			return fmt.Errorf("invalid Pygments color attribute line %q", line)
+		}
+	}
+	body, _, ok := strings.Cut(after, "\n    }")
+	if !ok {
+		return errors.New("unclosed styles block")
+	}
+	var count int
+	for line := range strings.SplitSeq(body, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		m := pygmentsEntryRe.FindStringSubmatch(line)
+		if m == nil {
+			return fmt.Errorf("invalid Pygments style entry %q", line)
+		}
+		tokens := strings.Fields(m[1])
+		if len(tokens) == 0 {
+			return fmt.Errorf("empty Pygments style value in %q", line)
+		}
+		for _, tok := range tokens {
+			if !pygmentsTokenRe.MatchString(tok) {
+				return fmt.Errorf("invalid Pygments style token %q in %q", tok, m[1])
+			}
+		}
+		count++
+	}
+	if count == 0 {
+		return errors.New("no style entries found")
+	}
+	return nil
+}
+
+func TestValidatePygmentsStyleRejectsBroken(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		src  string
+	}{
+		{
+			name: "missing trailing comma",
+			src:  "class FmindStyle(Style):\n    name = \"Fmind\"\n    background_color = \"#f1f3f4\"\n    styles = {\n        Text: \"#202124\"\n    }\n",
+		},
+		{
+			name: "empty value",
+			src:  "class FmindStyle(Style):\n    name = \"Fmind\"\n    background_color = \"#f1f3f4\"\n    styles = {\n        Keyword: \"\",\n    }\n",
+		},
+		{
+			name: "bad color attribute",
+			src:  "class FmindStyle(Style):\n    name = \"Fmind\"\n    background_color = \"#nothex\"\n    styles = {\n        Text: \"#202124\",\n    }\n",
+		},
+		{
+			name: "invalid key",
+			src:  "class FmindStyle(Style):\n    name = \"Fmind\"\n    background_color = \"#f1f3f4\"\n    styles = {\n        123 bad: \"#202124\",\n    }\n",
+		},
+	}
+	for _, tc := range cases {
+		if err := validatePygmentsStyle(tc.src); err == nil {
+			t.Errorf("%s: expected error, got nil", tc.name)
+		}
 	}
 }
 
@@ -526,19 +601,11 @@ func TestStructuredThemeFiles(t *testing.T) {
 			if err := json.Unmarshal([]byte(text), &doc); err != nil {
 				t.Errorf("%s JSON parse error: %v", rel, err)
 			}
-		case ext == ".icls" || strings.HasPrefix(strings.TrimSpace(text), "<?xml"):
-			dec := xml.NewDecoder(strings.NewReader(text))
-			var rootTag string
-			for {
-				tok, err := dec.Token()
-				if err != nil {
-					t.Errorf("%s XML parse error: %v", rel, err)
-					break
-				}
-				if se, ok := tok.(xml.StartElement); ok {
-					rootTag = se.Name.Local
-					break
-				}
+		case ext == ".icls" || ext == ".svg" || ext == ".xml" || strings.HasPrefix(strings.TrimSpace(text), "<?xml"):
+			rootTag, err := parseXMLRoot([]byte(text))
+			if err != nil {
+				t.Errorf("%s XML parse error: %v", rel, err)
+				continue
 			}
 			if rootTag == "plist" {
 				var doc any
@@ -547,16 +614,48 @@ func TestStructuredThemeFiles(t *testing.T) {
 				}
 			}
 		case ext == ".py":
-			pyBin, err := exec.LookPath("python3")
-			if err != nil {
-				t.Fatalf("python3 required to syntax-check %s: %v", rel, err)
-			}
-			script := "import ast, pathlib, sys; ast.parse(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'), sys.argv[1])"
-			cmd := exec.CommandContext(t.Context(), pyBin, "-I", "-c", script, filepath.Join(root, filepath.FromSlash(rel)))
-			if out, err := cmd.CombinedOutput(); err != nil {
-				t.Errorf("%s Python syntax error: %v (%s)", rel, err, string(out))
+			if err := validatePygmentsStyle(text); err != nil {
+				t.Errorf("%s Pygments style error: %v", rel, err)
 			}
 		}
+	}
+}
+
+func TestTypstColorsMatchDesignMD(t *testing.T) {
+	t.Parallel()
+	root, err := FindRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawDesign, err := os.ReadFile(filepath.Join(root, "DESIGN.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := strings.SplitN(string(rawDesign), "---\n", 3)
+	var fm struct {
+		Colors map[string]string `yaml:"colors"`
+	}
+	if err := yaml.Unmarshal([]byte(parts[1]), &fm); err != nil {
+		t.Fatal(err)
+	}
+	want := make(map[string]string, len(fm.Colors))
+	for k, v := range fm.Colors {
+		want[k] = strings.ToLower(v)
+	}
+	rawTypst, err := os.ReadFile(filepath.Join(root, "themes/typst/fmind.typ"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	block := typstColorsRe.FindStringSubmatch(string(rawTypst))
+	if block == nil {
+		t.Fatal("themes/typst/fmind.typ missing #let colors = (...) block")
+	}
+	got := make(map[string]string)
+	for _, m := range typstColorItemRe.FindAllStringSubmatch(block[1], -1) {
+		got[m[1]] = strings.ToLower(m[2])
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Fatalf("themes/typst/fmind.typ colors mismatch (-DESIGN.md +fmind.typ):\n%s", diff)
 	}
 }
 
@@ -682,5 +781,13 @@ func TestHexAndSGRValidators(t *testing.T) {
 	}
 	if bad, _, _ := fileOffPaletteColors("themes/jupyterlab/custom.css", "body { color: rgba(1, 2, 3, 0.5); }\n", colors); len(bad) == 0 {
 		t.Error("expected off-palette CSS rgba() triplet to fail")
+	}
+	for _, css := range []string{"body { color: rgb(1 2 3); }\n", "body { color: rgb(1 2 3 / 50%); }\n"} {
+		if bad, _, _ := fileOffPaletteColors("themes/css/fmind.css", css, colors); len(bad) == 0 {
+			t.Errorf("expected off-palette CSS Color 4 %q to fail", css)
+		}
+	}
+	if _, err := parseXMLRoot([]byte("<svg><rect></svg>")); err == nil {
+		t.Error("expected malformed XML to fail parseXMLRoot")
 	}
 }

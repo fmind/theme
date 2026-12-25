@@ -22,7 +22,7 @@ primary = "custom"
 accent = "custom"
 ```
 
-The file styles the `default` scheme only: page, navigation, links, code blocks with syntax colors, highlighted lines, marks, keys and tables. A dark `slate` scheme, if you add one, keeps its stock colors. Admonition types keep Zensical's own colors. Tested with Zensical 0.1.0 in the modern and classic variants.
+The file styles the `default` scheme chrome and syntax: page, navigation, links, code blocks with syntax colors, highlighted lines, marks, keys and tables. A dark `slate` scheme, if you add one, keeps its stock chrome and receives bundled dark-mode Mermaid v13 diagram overrides. Admonition types keep Zensical's own colors. Tested with Zensical 0.1.0 in the modern and classic variants.
 
 ## Material for MkDocs
 

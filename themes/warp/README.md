@@ -2,7 +2,7 @@
 
 Files: [fmind.yaml](fmind.yaml).
 
-Format: [Warp custom themes](https://docs.warp.dev/terminal/appearance/custom-themes)
+Format: [Warp custom themes](https://docs.warp.dev/terminal/appearance/custom-themes/)
 
 ## Installation
 

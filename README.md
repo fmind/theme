@@ -59,7 +59,7 @@ Copy the target file under `themes/<tool>/` directly into your tool configuratio
 | Diagrams          | [D2](themes/d2/), [Typst](themes/typst/), or [Mermaid](themes/mermaid/)                                |
 | Charts            | [Matplotlib](themes/matplotlib/) or [Streamlit](themes/streamlit/)                                     |
 | Recordings        | [VHS](themes/vhs/)                                                                                     |
-| W3C Design Tokens | `npx @google/design.md@0.4.0 export --format dtcg DESIGN.md`                                           |
+| W3C Design Tokens | `npx @google/design.md@0.5.0 export --format dtcg DESIGN.md`                                           |
 | Brand assets      | [Artwork](artworks/README.md), [social banners](banners/README.md), [wallpapers](wallpapers/README.md) |
 
 ### Palette

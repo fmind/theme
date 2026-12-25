@@ -13,4 +13,4 @@ Set FontFamily "GoogleSansCode Nerd Font Mono"
 Source fmind.tape
 ```
 
-The tape sets the 16 ANSI colors, background, foreground, cursor and selection of the [Ghostty](../ghostty/) theme. `mise run screenshots` records this repository's previews with it. Tested with VHS 0.12.1.
+The tape sets the 16 ANSI colors, background, foreground, cursor and selection of the [Ghostty](../ghostty/) theme. `mise run screenshots` records this repository's previews with it. Tested with VHS 2.0.1.

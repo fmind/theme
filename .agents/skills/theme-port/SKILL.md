@@ -75,5 +75,5 @@ git grep -n "themes/<app>"
 
 ### Downstream pins in fmind/dot
 
-- **Pinned paths and inline copies**: `.chezmoiexternal.toml.tmpl` and `dot/cmd/dot-tasks/internal/tasks/theme_pin.go` pin deployed theme files by commit and SHA-256 and validate copied blocks in `themes/ripgrep/fmind.ripgreprc` and `themes/starship/fmind.toml`.
+- **Pinned paths and inline copies**: `.chezmoiexternal.toml.tmpl` and `dot/cmd/tasks/theme_pin.go` pin deployed theme files by commit and SHA-256 and validate copied blocks in `themes/ripgrep/fmind.ripgreprc` and `themes/starship/fmind.toml`.
 - **Coordinate breaking changes**: Notify the owner before removing, renaming, or changing the format of any pinned path so `fmind/dot` updates together.

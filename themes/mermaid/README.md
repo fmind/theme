@@ -6,11 +6,10 @@ Format: [Mermaid theme configuration](https://mermaid.js.org/config/theming.html
 
 ## Installation
 
-Render via Mermaid v13 using `check_mermaid.py --theme-file` (or inject into YAML frontmatter):
+Render via Mermaid v13 by putting the `fmind.json` settings in your `.mmd` YAML frontmatter (or passing it to `mermaid.initialize()`):
 
 ```sh
-python3 -I ~/.agents/skills/diagrams-as-code/references/mermaid/scripts/check_mermaid.py \
-  --theme-file fmind.json --format svg --strict-warnings --output diagram.svg diagram.mmd
+mermaid render diagram.mmd --format svg --warnings > diagram.svg
 ```
 
 For legacy Mermaid CLI (`mmdc`):
