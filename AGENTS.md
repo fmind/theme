@@ -9,7 +9,7 @@ Keep only three root Markdown files: `AGENTS.md`, `DESIGN.md`, and [README.md](R
 ### Palette and tokens
 
 - **Keep the palette fixed**: Never add, remove, or change the 15 Google News colors or eight custom shades without explicit approval.
-- **Sync palette consumers**: [DESIGN.md](DESIGN.md) owns the 23 canonical hex colors across `checks/palette.yaml`, `README.md`, `screenshots/palette.svg`, `docs/assets/banner.svg`, and `fmind/www` `tests/browser.spec.cjs`.
+- **Sync palette consumers**: [DESIGN.md](DESIGN.md) owns the 23 canonical hex colors across `checks/palette.yaml`, `README.md`, `screenshots/palette.svg`, `docs/assets/banner.svg`, and `fmind/www` `tests/portfolio.spec.cjs`.
 - **Meet contrast targets**: Maintain `4.5:1` text contrast and `3:1` control contrast with non-color cues.
 - **Generate CSS tokens**: Change design tokens in `DESIGN.md` only and regenerate `themes/css/fmind.css` and `themes/tailwind/fmind.css` via `mise run tokens`.
 - **Generate derived files**: Run `mise run generate` after editing `DESIGN.md`, `checks/palette.yaml`, or `themes/mermaid/fmind.css` to sync terminal, TextMate, Zensical Mermaid, and SVG outputs.

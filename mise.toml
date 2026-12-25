@@ -22,7 +22,6 @@ dir = "{{config_root}}"
 shell = "sh -c"
 
 [vars]
-govulncheck_version = "v1.11.0"
 theme_ops = ".cache/theme-ops"
 
 [env]
@@ -159,4 +158,4 @@ run = [
 
 [tasks.vuln]
 description = "Scan Go dependencies and stdlib for known vulnerabilities (requires network)"
-run = "go run golang.org/x/vuln/cmd/govulncheck@{{vars.govulncheck_version}} ./..."
+run = "go tool govulncheck ./..."

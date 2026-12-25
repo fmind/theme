@@ -48,5 +48,5 @@ gh release create "vX.Y.Z" -R fmind/theme --verify-tag --title "vX.Y.Z" --notes-
 ### 4. Verify and report consumers
 
 - Confirm the peeled tag matches `HEAD`.
-- Report downstream consumers without editing them, including `fmind/dot` via `mise run upgrade`, `fmind/pub` `BRANDING.md`, and `fmind/www` `tests/browser.spec.cjs`.
+- Report downstream consumers without editing them, including `fmind/dot` via `mise run upgrade`, `fmind/pub` `BRANDING.md`, and `fmind/www` `tests/portfolio.spec.cjs`.
 - Note any native-app acceptance gaps.
