@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Fmind Theme</title>
+  <desc id="desc">Three fanned blue color swatch cards on a rounded white tile with a dark blue border.</desc>
+  <rect x="24" y="24" width="208" height="208" rx="40" fill="#FFFFFF" stroke="#174EA6" stroke-width="8"/>
+  <g transform="translate(128 128) scale(0.72) translate(-136 -130)">
+    <rect x="86" y="34" width="84" height="176" rx="18" fill="#D2E3FC" stroke="#174EA6" stroke-width="10" transform="rotate(34 128 192)"/>
+    <rect x="86" y="34" width="84" height="176" rx="18" fill="#4285F4" stroke="#174EA6" stroke-width="10" transform="rotate(4 128 192)"/>
+    <rect x="86" y="34" width="84" height="176" rx="18" fill="#174EA6" transform="rotate(-26 128 192)"/>
+    <circle cx="122" cy="184" r="14" fill="#FFFFFF"/>
+  </g>
+</svg>

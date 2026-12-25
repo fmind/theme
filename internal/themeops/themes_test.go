@@ -39,7 +39,7 @@ var (
 		"themes/jetbrains/fmind.icls":      true,
 		"themes/matplotlib/fmind.mplstyle": true,
 	}
-	releaseManifests = []string{"themes/chrome/manifest.json", "themes/vscode/package.json"}
+	releaseManifests = []string{"themes/antigravity/plugin.json", "themes/chrome/manifest.json", "themes/vscode/package.json"}
 	dircolorsKW      = map[string]bool{"COLOR": true, "COLORTERM": true, "EIGHTBIT": true, "OPTIONS": true, "TERM": true}
 	sgrCodes         = buildSGRCodes()
 )

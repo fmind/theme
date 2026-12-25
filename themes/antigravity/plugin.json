@@ -1,0 +1,20 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "fmind-theme",
+  "displayName": "Fmind Theme",
+  "description": "Calm, exact, spacious light theme for Google Antigravity App from fmind/theme.",
+  "version": "12.2.0",
+  "license": "MIT",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Médéric Hurier (Fmind)",
+    "url": "https://fmind.dev"
+  },
+  "homepage": "https://github.com/fmind/theme",
+  "repository": "https://github.com/fmind/theme",
+  "keywords": [
+    "theme",
+    "light",
+    "fmind"
+  ]
+}

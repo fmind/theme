@@ -24,7 +24,7 @@ mise install && mise run install && mise run all && mise run secure
 ### 2. Bump manifests
 
 - Find every manifest carrying the previous release version.
-- Update `themes/chrome/manifest.json` and `themes/vscode/package.json`.
+- Update `themes/antigravity/plugin.json`, `themes/chrome/manifest.json`, and `themes/vscode/package.json`.
 - Re-run `mise run all`, commit `chore(release): X.Y.Z`, and push `main`.
 - Publish release notes on GitHub Releases rather than a tracked `CHANGELOG.md`.
 
