@@ -486,6 +486,25 @@ func TestLetteringProducesValidSVG(t *testing.T) {
 	}
 }
 
+func TestFmtCoord(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		in   float64
+		want string
+	}{
+		{25, "25"},
+		{139.5, "139.5"},
+		{-1e-9, "0"},
+		{293.2713102776425, "293.27131"},
+		{293.27131027764244, "293.27131"},
+	}
+	for _, tc := range cases {
+		if got := fmtCoord(tc.in); got != tc.want {
+			t.Errorf("fmtCoord(%v) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
 func TestWriteArtworkManifestDeterministic(t *testing.T) {
 	t.Parallel()
 	artworkDir := t.TempDir()

@@ -79,7 +79,15 @@ func (b *bbox) addCubic(p0x, p0y, p1x, p1y, p2x, p2y, p3x, p3y float64) {
 }
 
 func fmtCoord(v float64) string {
-	return strconv.FormatFloat(v, 'f', -1, 64)
+	s := strconv.FormatFloat(v, 'f', 6, 64)
+	if strings.ContainsRune(s, '.') {
+		s = strings.TrimRight(s, "0")
+		s = strings.TrimRight(s, ".")
+	}
+	if s == "-0" {
+		return "0"
+	}
+	return s
 }
 
 func appendOutlineSVG(buf *strings.Builder, bounds *bbox, segs []font.Segment, ox, oy float64) {
