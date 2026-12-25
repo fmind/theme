@@ -16,8 +16,8 @@
         3072,
         828.2655935613682
       ],
-      "bytes": 221192,
-      "sha256": "4bc4af373d4d601988f8986cdc6f93cfca66dfc8b40f34c76a3a8efc330ece79"
+      "bytes": 221180,
+      "sha256": "78895ce35471de9c0455eca96a526eafa80bd0ab6f4f02b22db4c4639abb7d4e"
     },
     {
       "file": "wallpapers/fmind-laptop-16x10.png",
@@ -30,8 +30,8 @@
         2048,
         552.1770623742456
       ],
-      "bytes": 124639,
-      "sha256": "95ee52723c66c972c64d31be442f9034d048837f26dff6148eff398834f09541"
+      "bytes": 124621,
+      "sha256": "0643992221bc87ff5ce917bef6dbbfe2c80d0dbf0e55335c61de69b4568360f3"
     },
     {
       "file": "wallpapers/fmind-ultrawide-21x9.png",
@@ -44,8 +44,8 @@
         2486,
         670.2696177062373
       ],
-      "bytes": 161288,
-      "sha256": "f94f99621f2cc3cf0e65cd25cf8d02de30ef8da2b49610128a37f0bedb84c9bd"
+      "bytes": 161259,
+      "sha256": "fd851bdcd0b0fdf00435ad37dba808510eddffc421ca1a7556576de74f9d82aa"
     },
     {
       "file": "wallpapers/fmind-tablet-3x4.png",
@@ -58,8 +58,8 @@
         1413,
         380.9698189134809
       ],
-      "bytes": 78278,
-      "sha256": "6be245b66dc317c96b2d7e28ec010e6a4add6e4f5f2734b153bf8ac944dd61bf"
+      "bytes": 78296,
+      "sha256": "1d65791e6ecc4050879f0721e3bd342e78ab9115259b17725a143317a519da90"
     },
     {
       "file": "wallpapers/fmind-phone-9x20.png",
@@ -72,8 +72,8 @@
         1354,
         365.0623742454728
       ],
-      "bytes": 81769,
-      "sha256": "c6fdba3ed14a7ddeeb3a2ff023e068bc890d23fad8a3b709c5ba83c9630a0492"
+      "bytes": 81744,
+      "sha256": "cb727c58229893689651014dd7a626cfb7abdbbbfacfe5ed30398a6a47ce20b2"
     },
     {
       "file": "wallpapers/fmind-square.png",
@@ -86,8 +86,8 @@
         1761,
         474.7967806841046
       ],
-      "bytes": 104664,
-      "sha256": "d6e07460947a243a4d82e812f3273bcd08b2de8a157bb387c1de6510c6bcae0a"
+      "bytes": 104756,
+      "sha256": "4b1548cd85d2a716932aee786eb397a495001755026679dc157d7701b4f7f305"
     },
     {
       "file": "banners/youtube.png",
@@ -100,8 +100,8 @@
         1459,
         393.3722334004024
       ],
-      "bytes": 84520,
-      "sha256": "eb8afe5237b246d6b5263a369be11f792f0593f816aa2d03cdc543ead42c925b"
+      "bytes": 84517,
+      "sha256": "678e5d44d6e567e3a63af5a73e4ba9afdf2a89b0cb307efd4ffdf6b9f193ac61"
     },
     {
       "file": "banners/social-1500x500.png",
@@ -114,8 +114,8 @@
         1140,
         307.364185110664
       ],
-      "bytes": 51837,
-      "sha256": "403bedf231241227b733b6dd7f71362c4991ed31d6eaa6403886d09e72ce7a02"
+      "bytes": 51846,
+      "sha256": "407813fe4ee0bce103305a8df1db204ab2f16c9aae4a9cacffe99060a0b3e8c4"
     },
     {
       "file": "banners/linkedin.png",
@@ -128,8 +128,8 @@
         1156,
         311.6780684104628
       ],
-      "bytes": 51515,
-      "sha256": "0ab9f6e50eaaccd608de2888ea75b005fc9f95bb2ea6e4532c8f5986bc7aa817"
+      "bytes": 51503,
+      "sha256": "8458810317c3f98c54a9490e7affd53ca8366a8bf4b1ddc16bed91569ed7f71f"
     },
     {
       "file": "banners/reddit.png",
@@ -142,8 +142,8 @@
         749,
         201.94366197183098
       ],
-      "bytes": 32502,
-      "sha256": "2736bf0961e4a903e95882e20a053b0c5fc6fc74d7cbd164040f20663edc2da8"
+      "bytes": 32499,
+      "sha256": "00f7a8321343514646f0620c7190f8bfb7155ff4937672f9568cf869d16940b3"
     }
   ]
 }
