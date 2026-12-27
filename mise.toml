@@ -121,11 +121,16 @@ dir = "{{config_root}}/screenshots"
 depends = ["build:ops"]
 run = "mise exec -- {{config_root}}/{{vars.theme_ops}} screenshots"
 
+[tasks.caps]
+description = "Audit Go dependency capabilities with Google Capslock (requires network on first run)"
+run = "go tool -modfile=tools/capslock.mod capslock -packages=./..."
+
 [tasks.secure]
 description = "Audit Go, mise locks, workflows, and external links online (weekly in security.yml)"
 depends = ["build:ops"]
 run = [
   { task = "vuln" },
+  { task = "caps" },
   "{{vars.theme_ops}} audit-mise",
   "trivy --quiet --config trivy.yaml fs .",
   "arbitre --online=strict --strict-exit",
@@ -151,7 +156,8 @@ run = "{{vars.theme_ops}} design --write"
 description = "Upgrade Go deps, Go tools, mise pins, GitHub Actions SHAs, and dprint plugins"
 run = [
   "go get -u ./...",
-  "go get -u tool",
+  "go get -modfile=tools/capslock.mod -u tool",
+  "go get -modfile=tools/govulncheck.mod -u tool",
   "go mod tidy",
   "dot tool mise upgrade",
   "arbitre update --apply",
@@ -160,4 +166,4 @@ run = [
 
 [tasks.vuln]
 description = "Scan Go dependencies and stdlib for known vulnerabilities (requires network)"
-run = "go tool govulncheck ./..."
+run = "go tool -modfile=tools/govulncheck.mod govulncheck ./..."
