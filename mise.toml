@@ -148,10 +148,12 @@ depends = ["build:ops"]
 run = "{{vars.theme_ops}} design --write"
 
 [tasks.upgrade]
-description = "Upgrade Go deps, GitHub Actions SHAs, and dprint plugins"
+description = "Upgrade Go deps, Go tools, mise pins, GitHub Actions SHAs, and dprint plugins"
 run = [
   "go get -u ./...",
+  "go get -u tool",
   "go mod tidy",
+  "dot tool mise upgrade",
   "arbitre update --apply",
   "dprint config update --minimum-dependency-age P2D --yes",
 ]
