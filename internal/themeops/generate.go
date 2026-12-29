@@ -7,39 +7,43 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/google/go-cmp/cmp"
-	"go.yaml.in/yaml/v4"
 )
 
 const (
 	zensicalMermaidMarker = "/* mermaid:start — generated from themes/mermaid/fmind.css; run mise run generate. */"
 	mermaidDarkPrefix     = `:is([data-theme="dark"], [data-md-color-scheme="slate"], .dark) `
+	generatedHashHeader   = "# Generated from DESIGN.md by theme-ops generate; do not edit directly.\n"
+	generatedXMLHeader    = "<!-- Generated from DESIGN.md by theme-ops generate; do not edit directly. -->\n"
 )
 
 var (
 	hex6Re             = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 	genCSSCommentRe    = regexp.MustCompile(`(?s)/\*.*?\*/`)
 	canonicalColorKeys = []string{
-		"canvas", "surface", "panel", "hairline", "border", "muted", "foreground",
+		"canvas", "surface", "panel", "hairline", "separator", "muted", "foreground",
 		"primary", "focus", "wash", "selection",
 		"error", "error-accent", "error-surface",
 		"warning", "warning-accent", "highlight", "warning-surface",
 		"success", "success-accent", "success-surface",
 		"type", "information",
 	}
-	canonicalANSIKeys = [16]string{
-		"black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
-		"bright_black", "bright_red", "bright_green", "bright_yellow",
-		"bright_blue", "bright_magenta", "bright_cyan", "bright_white",
+	// canonicalANSITokens maps the 16 ANSI terminal slots to DESIGN.md color tokens.
+	// White slots use dark foregrounds so light terminals keep >= 4.5:1 contrast.
+	canonicalANSITokens = [16]string{
+		"foreground", "error", "success", "warning",
+		"primary", "type", "information", "foreground",
+		"muted", "error", "success", "warning",
+		"primary", "type", "information", "foreground",
 	}
 )
 
 type paletteSpec struct {
+	design *designSpec
 	colors map[string]string
 	ansi   [16]string
 }
@@ -74,58 +78,31 @@ func hexFloats(hexVal string) (r, g, b float64, err error) {
 	return float64(ru) / 255.0, float64(gu) / 255.0, float64(bu) / 255.0, nil
 }
 
-func loadPaletteSpec(root string) (paletteSpec, error) {
-	designBytes, err := os.ReadFile(filepath.Join(root, "DESIGN.md")) //nolint:gosec // G304: repository asset under root.
+func loadPaletteSpec(repoRoot *os.Root) (paletteSpec, error) {
+	doc, findings, err := loadAndLintDesign(repoRoot)
 	if err != nil {
 		return paletteSpec{}, err
 	}
-	parts := strings.SplitN(string(designBytes), "---\n", 3)
-	if len(parts) < 3 {
-		return paletteSpec{}, errors.New("DESIGN.md missing YAML frontmatter")
+	if len(findings) > 0 {
+		return paletteSpec{}, fmt.Errorf("DESIGN.md: %s [%s]: %s", findings[0].Severity, findings[0].Rule, findings[0].Message)
 	}
-	var designFM struct {
-		Colors map[string]string `yaml:"colors"`
+	colors := make(map[string]string, len(doc.colorMap))
+	for k, v := range doc.colorMap {
+		colors[k] = strings.ToLower(v)
 	}
-	if err := yaml.Unmarshal([]byte(parts[1]), &designFM); err != nil {
-		return paletteSpec{}, fmt.Errorf("parse DESIGN.md frontmatter: %w", err)
-	}
-	colors := make(map[string]string, len(designFM.Colors))
-	for k, v := range designFM.Colors {
-		low := strings.ToLower(v)
-		if !hex6Re.MatchString(low) {
-			return paletteSpec{}, fmt.Errorf("DESIGN.md color %q invalid hex %q", k, v)
-		}
-		colors[k] = low
-	}
-	for _, k := range canonicalColorKeys {
-		if _, ok := colors[k]; !ok {
-			return paletteSpec{}, fmt.Errorf("DESIGN.md missing canonical color %q", k)
-		}
-	}
-
-	palBytes, err := os.ReadFile(filepath.Join(root, "checks/palette.yaml")) //nolint:gosec // G304: repository asset under root.
-	if err != nil {
-		return paletteSpec{}, err
-	}
-	var palYAML struct {
-		ANSI map[string]string `yaml:"ansi"`
-	}
-	if err := yaml.Unmarshal(palBytes, &palYAML); err != nil {
-		return paletteSpec{}, fmt.Errorf("parse checks/palette.yaml: %w", err)
-	}
+	canvas := colors["canvas"]
 	var ansi [16]string
-	for i, k := range canonicalANSIKeys {
-		v, ok := palYAML.ANSI[k]
+	for i, token := range canonicalANSITokens {
+		hexVal, ok := colors[token]
 		if !ok {
-			return paletteSpec{}, fmt.Errorf("checks/palette.yaml missing ansi.%s", k)
+			return paletteSpec{}, fmt.Errorf("DESIGN.md missing ANSI token %q", token)
 		}
-		low := strings.ToLower(v)
-		if !hex6Re.MatchString(low) {
-			return paletteSpec{}, fmt.Errorf("checks/palette.yaml ansi.%s invalid hex %q", k, v)
+		if ratio := wcagContrast(hexVal, canvas); ratio < 4.5 {
+			return paletteSpec{}, fmt.Errorf("ANSI slot %d (%s=%s) contrast on %s = %.2f, want >= 4.5", i, token, hexVal, canvas, ratio)
 		}
-		ansi[i] = low
+		ansi[i] = hexVal
 	}
-	return paletteSpec{colors: colors, ansi: ansi}, nil
+	return paletteSpec{design: doc, colors: colors, ansi: ansi}, nil
 }
 
 type generatedFile struct {
@@ -135,22 +112,26 @@ type generatedFile struct {
 
 // RunGenerate verifies or regenerates terminal, TextMate, Mermaid-in-Zensical, and SVG assets from canonical sources.
 func RunGenerate(_ context.Context, root string, write bool, stdout, stderr io.Writer) error {
-	p, err := loadPaletteSpec(root)
+	repoRoot, err := os.OpenRoot(root)
 	if err != nil {
 		return err
 	}
-	files, err := buildGeneratedFiles(root, p)
+	defer func() { _ = repoRoot.Close() }()
+	p, err := loadPaletteSpec(repoRoot)
+	if err != nil {
+		return err
+	}
+	files, err := buildGeneratedFiles(repoRoot, p)
 	if err != nil {
 		return err
 	}
 	if write {
 		var written int
 		for _, f := range files {
-			target := filepath.Join(root, filepath.FromSlash(f.relPath))
-			if cur, err := os.ReadFile(target); err == nil && bytes.Equal(cur, f.data) { //nolint:gosec // G304: generated output path inside repo root.
+			if cur, err := readRegularFileInRoot(repoRoot, f.relPath); err == nil && bytes.Equal(cur, f.data) {
 				continue
 			}
-			if err := atomicWriteFile(target, f.data); err != nil {
+			if err := atomicWriteFileInRoot(repoRoot, f.relPath, f.data); err != nil {
 				return err
 			}
 			written++
@@ -162,8 +143,7 @@ func RunGenerate(_ context.Context, root string, write bool, stdout, stderr io.W
 	}
 	stale := false
 	for _, f := range files {
-		target := filepath.Join(root, filepath.FromSlash(f.relPath))
-		actualBytes, err := os.ReadFile(target) //nolint:gosec // G304: generated output path inside repo root.
+		actualBytes, err := readRegularFileInRoot(repoRoot, f.relPath)
 		if err != nil {
 			return fmt.Errorf("%s: %w", f.relPath, err)
 		}
@@ -182,8 +162,12 @@ func RunGenerate(_ context.Context, root string, write bool, stdout, stderr io.W
 	return nil
 }
 
-func buildGeneratedFiles(root string, p paletteSpec) ([]generatedFile, error) {
+func buildGeneratedFiles(repoRoot *os.Root, p paletteSpec) ([]generatedFile, error) {
 	terminals, err := buildTerminalFiles(p)
+	if err != nil {
+		return nil, err
+	}
+	simple, err := buildSimplePortFiles(p)
 	if err != nil {
 		return nil, err
 	}
@@ -191,16 +175,21 @@ func buildGeneratedFiles(root string, p paletteSpec) ([]generatedFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	zensical, err := renderZensicalCSS(root)
+	zensical, err := renderZensicalCSS(repoRoot)
 	if err != nil {
 		return nil, err
 	}
-	svgs, err := buildSVGFiles(p, filepath.Join(root, "artworks"))
+	svgs, err := buildSVGFiles(p, repoRoot)
 	if err != nil {
 		return nil, err
 	}
-	files := make([]generatedFile, 0, len(terminals)+len(textmate)+1+len(svgs))
+	files := make([]generatedFile, 0, 2+len(terminals)+len(simple)+len(textmate)+1+len(svgs))
+	files = append(files,
+		generatedFile{relPath: "themes/css/fmind.css", data: []byte(renderCSSVars(p.design))},
+		generatedFile{relPath: "themes/tailwind/fmind.css", data: []byte(renderTailwindCSS(p.design))},
+	)
 	files = append(files, terminals...)
+	files = append(files, simple...)
 	files = append(files, textmate...)
 	files = append(files, generatedFile{relPath: "themes/zensical/fmind.css", data: zensical})
 	files = append(files, svgs...)
@@ -276,40 +265,96 @@ func mergeOrderedDecls(base, override []cssDecl) []cssDecl {
 	return out
 }
 
-func parseMermaidBlocks(src string) (light, dark []orderedCSSRule) {
+type rawCSSBlock struct {
+	header string
+	body   string
+}
+
+func normalizeCSSSelector(raw string) string {
+	s := strings.Join(strings.Fields(raw), " ")
+	s = strings.ReplaceAll(s, "( ", "(")
+	s = strings.ReplaceAll(s, " )", ")")
+	return strings.ReplaceAll(s, " ,", ",")
+}
+
+func scanFlatCSSBlocks(src string) ([]rawCSSBlock, error) {
+	var blocks []rawCSSBlock
+	rest := src
+	for {
+		header, after, ok := strings.Cut(rest, "{")
+		if !ok {
+			if strings.Contains(rest, "}") {
+				return nil, errors.New("unexpected closing brace in CSS")
+			}
+			if strings.TrimSpace(rest) != "" {
+				return nil, fmt.Errorf("trailing CSS tokens outside rule block: %q", strings.TrimSpace(rest))
+			}
+			return blocks, nil
+		}
+		if strings.Contains(header, "}") {
+			return nil, errors.New("unexpected closing brace before CSS rule")
+		}
+		body, tail, ok := strings.Cut(after, "}")
+		if !ok {
+			return nil, fmt.Errorf("unclosed CSS block for %q", strings.TrimSpace(header))
+		}
+		if strings.Contains(body, "{") {
+			return nil, fmt.Errorf("nested CSS block not supported in %q", strings.TrimSpace(header))
+		}
+		blocks = append(blocks, rawCSSBlock{header: normalizeCSSSelector(header), body: body})
+		rest = tail
+	}
+}
+
+func classifyMermaidSelector(raw string) (selector string, isDark bool, err error) {
+	sel := normalizeCSSSelector(raw)
+	if stripped, ok := strings.CutPrefix(sel, mermaidDarkPrefix); ok {
+		dSel := normalizeCSSSelector(stripped)
+		if !strings.HasPrefix(dSel, ".mermaid-") {
+			return "", true, fmt.Errorf("unexpected Mermaid dark selector %q", raw)
+		}
+		return dSel, true, nil
+	}
+	if strings.Contains(sel, ":is(") || strings.Contains(sel, "data-theme") || strings.Contains(sel, "data-md-color-scheme") || strings.Contains(sel, ".dark") {
+		return "", false, fmt.Errorf("unrecognized dark selector %q (expected prefix %q)", sel, mermaidDarkPrefix)
+	}
+	if !strings.HasPrefix(sel, ".mermaid-") {
+		return "", false, fmt.Errorf("unexpected Mermaid selector %q (expected .mermaid-*)", sel)
+	}
+	return sel, false, nil
+}
+
+func parseMermaidBlocks(src string) (light, dark []orderedCSSRule, err error) {
 	cleaned := genCSSCommentRe.ReplaceAllString(src, "")
+	blocks, err := scanFlatCSSBlocks(cleaned)
+	if err != nil {
+		return nil, nil, err
+	}
 	lightBySel := make(map[string][]cssDecl)
 	var darkOrder []string
 	darkSeen := make(map[string]bool)
 	darkOverride := make(map[string][]cssDecl)
-	rest := cleaned
-	for {
-		open := strings.IndexByte(rest, '{')
-		if open < 0 {
-			break
-		}
-		closeIdx := strings.IndexByte(rest[open+1:], '}')
-		if closeIdx < 0 {
-			break
-		}
-		header := strings.Join(strings.Fields(rest[:open]), " ")
-		decls := parseGenCSSDecls(rest[open+1 : open+1+closeIdx])
-		rest = rest[open+1+closeIdx+1:]
+	for _, blk := range blocks {
+		decls := parseGenCSSDecls(blk.body)
 		if len(decls) == 0 {
 			continue
 		}
+		sels := splitGenCSSSelectors(blk.header)
+		if len(sels) == 0 {
+			return nil, nil, errors.New("empty selector list in Mermaid CSS")
+		}
 		var lightSels []string
-		for _, sel := range splitGenCSSSelectors(header) {
-			if stripped, ok := strings.CutPrefix(sel, mermaidDarkPrefix); ok {
-				dSel := strings.Join(strings.Fields(stripped), " ")
-				if dSel == "" {
-					continue
+		for _, rawSel := range sels {
+			sel, isDark, cerr := classifyMermaidSelector(rawSel)
+			if cerr != nil {
+				return nil, nil, cerr
+			}
+			if isDark {
+				if !darkSeen[sel] {
+					darkOrder = append(darkOrder, sel)
+					darkSeen[sel] = true
 				}
-				if !darkSeen[dSel] {
-					darkOrder = append(darkOrder, dSel)
-					darkSeen[dSel] = true
-				}
-				darkOverride[dSel] = mergeOrderedDecls(darkOverride[dSel], decls)
+				darkOverride[sel] = mergeOrderedDecls(darkOverride[sel], decls)
 				continue
 			}
 			lightSels = append(lightSels, sel)
@@ -319,7 +364,11 @@ func parseMermaidBlocks(src string) (light, dark []orderedCSSRule) {
 			light = append(light, orderedCSSRule{selectors: lightSels, decls: decls})
 		}
 	}
-	return light, buildMergedDarkRules(light, lightBySel, darkOrder, darkOverride)
+	dark = buildMergedDarkRules(light, lightBySel, darkOrder, darkOverride)
+	if len(light) == 0 || len(dark) == 0 {
+		return nil, nil, fmt.Errorf("mermaid CSS produced empty rules (light=%d, dark=%d)", len(light), len(dark))
+	}
+	return light, dark, nil
 }
 
 func buildMergedDarkRules(
@@ -368,12 +417,12 @@ func writeNestedCSSRules(buf *strings.Builder, rules []orderedCSSRule) {
 	}
 }
 
-func renderZensicalCSS(root string) ([]byte, error) {
-	zensicalBytes, err := os.ReadFile(filepath.Join(root, "themes/zensical/fmind.css")) //nolint:gosec // G304: repository asset under root.
+func renderZensicalCSS(repoRoot *os.Root) ([]byte, error) {
+	zensicalBytes, err := readRegularFileInRoot(repoRoot, "themes/zensical/fmind.css")
 	if err != nil {
 		return nil, err
 	}
-	mermaidBytes, err := os.ReadFile(filepath.Join(root, "themes/mermaid/fmind.css")) //nolint:gosec // G304: repository asset under root.
+	mermaidBytes, err := readRegularFileInRoot(repoRoot, "themes/mermaid/fmind.css")
 	if err != nil {
 		return nil, err
 	}
@@ -381,7 +430,10 @@ func renderZensicalCSS(root string) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("themes/zensical/fmind.css missing marker %q", zensicalMermaidMarker)
 	}
-	light, dark := parseMermaidBlocks(string(mermaidBytes))
+	light, dark, err := parseMermaidBlocks(string(mermaidBytes))
+	if err != nil {
+		return nil, fmt.Errorf("themes/mermaid/fmind.css: %w", err)
+	}
 	var buf strings.Builder
 	buf.WriteString(prefix)
 	buf.WriteString("  " + zensicalMermaidMarker + "\n")

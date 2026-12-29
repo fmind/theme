@@ -1,7 +1,6 @@
 package themeops
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -101,8 +100,13 @@ func GenerateArtwork(ctx context.Context, root string, stdout io.Writer) error {
 	if err != nil {
 		return errors.New("resvg not found on PATH (run `mise install`)")
 	}
-	artworkDir := filepath.Join(root, "artworks")
-	art, face, hbFont, err := buildArtworkComposition(artworkDir)
+	repoRoot, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = repoRoot.Close() }()
+
+	art, face, hbFont, err := buildArtworkComposition(repoRoot)
 	if err != nil {
 		return err
 	}
@@ -130,34 +134,41 @@ func GenerateArtwork(ctx context.Context, root string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if err := renderArtworkPreviews(ctx, resvgBin, artworkDir, stage, compPNG, records, face, hbFont, stageRel); err != nil {
+	if err := renderArtworkPreviews(ctx, resvgBin, repoRoot, stage, compPNG, records, face, hbFont, stageRel); err != nil {
 		return err
 	}
-	if err := writeArtworkManifest(artworkDir, records, stageRel("artworks/manifest.json")); err != nil {
+	artworkRoot, err := repoRoot.OpenRoot("artworks")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = artworkRoot.Close() }()
+	manifestRel := "artworks/manifest.json"
+	if err := writeArtworkManifest(artworkRoot, records, filepath.Join(stage, filepath.FromSlash(manifestRel))); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	slices.Sort(staged)
+	// Publish assets before the manifest so an interrupted write never leaves manifest digests ahead of disk.
 	for _, rel := range staged {
-		if err := atomicCopyFile(filepath.Join(stage, filepath.FromSlash(rel)), filepath.Join(root, filepath.FromSlash(rel))); err != nil {
+		if err := atomicCopyToRoot(repoRoot, filepath.Join(stage, filepath.FromSlash(rel)), rel); err != nil {
 			return err
 		}
+	}
+	if err := atomicCopyToRoot(repoRoot, filepath.Join(stage, filepath.FromSlash(manifestRel)), manifestRel); err != nil {
+		return err
 	}
 	_, _ = fmt.Fprintf(stdout, "Generated %d SVGs and PNGs.\n", len(records))
 	return nil
 }
 
-func buildArtworkComposition(artworkDir string) (string, *font.Face, *harfbuzz.Font, error) {
-	fontPath := filepath.Join(artworkDir, "GoogleSans-Bold.ttf")
-	fontBytes, err := os.ReadFile(fontPath) //nolint:gosec // G304: repository font asset.
+func buildArtworkComposition(repoRoot *os.Root) (string, *font.Face, *harfbuzz.Font, error) {
+	face, hbFont, err := loadArtworkFont(repoRoot)
 	if err != nil {
 		return "", nil, nil, err
 	}
-	face, err := font.ParseTTF(bytes.NewReader(fontBytes))
-	if err != nil {
-		return "", nil, nil, fmt.Errorf("parse %s: %w", fontPath, err)
-	}
-	hbFont := harfbuzz.NewFont(face)
-	logoB64, err := embeddedLogo(filepath.Join(artworkDir, "logo.png"))
+	logoB64, err := embeddedLogoInRoot(repoRoot, "artworks/logo.png")
 	if err != nil {
 		return "", nil, nil, err
 	}
@@ -181,26 +192,31 @@ func buildArtworkComposition(artworkDir string) (string, *font.Face, *harfbuzz.F
 	return art, face, hbFont, nil
 }
 
+func (v artworkVariant) renderSVG(art string) []byte {
+	panel := v.panelGeometry()
+	scale := panel[2] / artworkWidth
+	content := fmt.Sprintf(
+		`<rect width="%d" height="%d" fill=%q/><g transform="translate(%s %s) scale(%s)">%s</g>`,
+		v.Width,
+		v.Height,
+		artworkWhite,
+		fmtCoord(panel[0]),
+		fmtCoord(panel[1]),
+		fmtCoord(scale),
+		art,
+	)
+	return []byte(svgDocument(v.Width, v.Height, content))
+}
+
 func renderArtworkVariants(ctx context.Context, resvgBin, art string, stageRel func(string) string) ([]artworkExportRecord, error) {
 	records := make([]artworkExportRecord, 0, len(variants))
 	for _, v := range variants {
 		panel := v.panelGeometry()
-		scale := panel[2] / artworkWidth
-		content := fmt.Sprintf(
-			`<rect width="%d" height="%d" fill=%q/><g transform="translate(%s %s) scale(%s)">%s</g>`,
-			v.Width,
-			v.Height,
-			artworkWhite,
-			fmtCoord(panel[0]),
-			fmtCoord(panel[1]),
-			fmtCoord(scale),
-			art,
-		)
 		svgRel := v.Name + ".svg"
 		pngRel := v.Name + ".png"
 		svgPath := stageRel(svgRel)
 		pngPath := stageRel(pngRel)
-		if err := atomicWriteFile(svgPath, []byte(svgDocument(v.Width, v.Height, content))); err != nil {
+		if err := atomicWriteFile(svgPath, v.renderSVG(art)); err != nil {
 			return nil, err
 		}
 		if err := renderSVGToPNG(ctx, resvgBin, svgPath, pngPath, artworkBG); err != nil {
@@ -225,7 +241,9 @@ func renderArtworkVariants(ctx context.Context, resvgBin, art string, stageRel f
 
 func renderArtworkPreviews(
 	ctx context.Context,
-	resvgBin, artworkDir, stage, compPNG string,
+	resvgBin string,
+	repoRoot *os.Root,
+	stage, compPNG string,
 	records []artworkExportRecord,
 	face *font.Face,
 	hbFont *harfbuzz.Font,
@@ -236,7 +254,11 @@ func renderArtworkPreviews(
 	}
 	_ = stageRel(".cache/artworks/previews/all-variants.png")
 	refCmp := stageRel(".cache/artworks/previews/reference-comparison.png")
-	if err := appendVerticalPNG(filepath.Join(artworkDir, "reference-banner.png"), compPNG, refCmp, image.Rect(34, 114, 34+1988, 114+536)); err != nil {
+	refCopy := filepath.Join(stage, "reference-banner.png")
+	if err := atomicCopyFromRoot(repoRoot, "artworks/reference-banner.png", refCopy); err != nil {
+		return err
+	}
+	if err := appendVerticalPNG(refCopy, compPNG, refCmp, image.Rect(34, 114, 34+1988, 114+536)); err != nil {
 		return err
 	}
 	if err := cropPNG(
@@ -253,9 +275,14 @@ func renderArtworkPreviews(
 	)
 }
 
-func writeArtworkManifest(artworkDir string, records []artworkExportRecord, dst string) error {
+func writeArtworkManifest(artworkRoot *os.Root, records []artworkExportRecord, dst string) error {
 	inputs := make(map[string]string)
-	entries, err := os.ReadDir(artworkDir)
+	dir, err := artworkRoot.Open(".")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = dir.Close() }()
+	entries, err := dir.ReadDir(-1)
 	if err != nil {
 		return err
 	}
@@ -267,7 +294,7 @@ func writeArtworkManifest(artworkDir string, records []artworkExportRecord, dst 
 		if ext != ".png" && ext != ".ttf" {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(artworkDir, entry.Name())) //nolint:gosec // G304: repository asset.
+		data, err := readRegularFileInRoot(artworkRoot, entry.Name())
 		if err != nil {
 			return err
 		}

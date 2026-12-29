@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
 # Docs: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
 name: Security
 # Push CI runs strictly offline and scans only the working tree; this weekly scan
@@ -17,6 +17,7 @@ concurrency:
 env:
   GOTOOLCHAIN: local
   MISE_LOCKED: "1"
+  MISE_LOCKED_VERIFY_PROVENANCE: "1"
 jobs:
   scan:
     name: Full-history and dependency scan
@@ -40,24 +41,11 @@ jobs:
           install_args: --locked -- arbitre betterleaks go lychee shellcheck trivy
           cache: false
       - name: Scan complete Git history
-        run: betterleaks git --config .betterleaks.toml --redact=100 --no-banner
-      - name: Audit Go vulnerabilities
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
-        run: mise run vuln
-      - name: Audit Go capabilities
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
-        run: mise run caps
-      - name: Audit mise lockfiles
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
-        run: go run ./cmd/theme-ops audit-mise
-      - name: Scan dependencies with Trivy
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
-        run: trivy --quiet --config trivy.yaml fs .
-      - name: Audit workflows online
+        run: betterleaks git --config .betterleaks.toml --include=history,merges,commit-messages,tag-messages --redact=100 --no-banner
+      - name: Run online security audit
+        # Run even if history scan fails so one finding never masks other weekly audits.
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: arbitre --online=strict --strict-exit
-      - name: Audit documentation links online
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.setup.outcome == 'success' }}
-        run: mise run secure:links
+          GITHUB_TOKEN: ${{ github.token }}
+        run: mise run secure

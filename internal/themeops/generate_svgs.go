@@ -1,24 +1,19 @@
 package themeops
 
 import (
-	"bytes"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
-
-	"github.com/go-text/typesetting/font"
-	"github.com/go-text/typesetting/harfbuzz"
 )
 
-func buildSVGFiles(p paletteSpec, artworkDir string) ([]generatedFile, error) {
-	banner, err := renderRepoBannerSVG(p, artworkDir)
+func buildSVGFiles(p paletteSpec, repoRoot *os.Root) ([]generatedFile, error) {
+	banner, err := renderRepoBannerSVG(p, repoRoot)
 	if err != nil {
 		return nil, err
 	}
 	return []generatedFile{
 		{relPath: "themes/antigravity/assets/logo.svg", data: renderAntigravityLogoSVG(p)},
-		{relPath: "docs/assets/banner.svg", data: banner},
+		{relPath: "screenshots/banner.svg", data: banner},
 		{relPath: "screenshots/palette.svg", data: renderPaletteSVG(p)},
 	}, nil
 }
@@ -48,17 +43,11 @@ func renderAntigravityLogoSVG(p paletteSpec) []byte {
 	return []byte(b.String())
 }
 
-func renderRepoBannerSVG(p paletteSpec, artworkDir string) ([]byte, error) {
-	fontPath := filepath.Join(artworkDir, "GoogleSans-Bold.ttf")
-	fontBytes, err := os.ReadFile(fontPath) //nolint:gosec // G304: repository font asset.
+func renderRepoBannerSVG(p paletteSpec, repoRoot *os.Root) ([]byte, error) {
+	face, hbFont, err := loadArtworkFont(repoRoot)
 	if err != nil {
 		return nil, err
 	}
-	face, err := font.ParseTTF(bytes.NewReader(fontBytes))
-	if err != nil {
-		return nil, fmt.Errorf("parse %s: %w", fontPath, err)
-	}
-	hbFont := harfbuzz.NewFont(face)
 	titleSVG, err := lettering("fmind/theme", 556, 162, 1100, p.upper("primary"), face, hbFont)
 	if err != nil {
 		return nil, err
@@ -89,7 +78,7 @@ func renderPaletteSVG(p paletteSpec) []byte {
 		{token: "surface", label: "Off-white (custom)"},
 		{token: "panel", label: "Panels"},
 		{token: "hairline", label: "Hairline gray (custom)"},
-		{token: "border", label: "Decorative borders"},
+		{token: "separator", label: "Decorative separators"},
 		{token: "muted", label: "Muted (custom)"},
 		{token: "foreground", label: "Body / punctuation"},
 		{token: "primary", label: "Keywords / calls"},
@@ -127,7 +116,7 @@ func renderPaletteSVG(p paletteSpec) []byte {
 		x := (i % cols) * colW
 		y := (i / cols) * rowH
 		hexVal := p.upper(sw.token)
-		fmt.Fprintf(&b, "<rect x=\"%d\" y=\"%d\" width=\"40\" height=\"48\" fill=%q stroke=%q/>\n", x+12, y+16, hexVal, p.upper("border"))
+		fmt.Fprintf(&b, "<rect x=\"%d\" y=\"%d\" width=\"40\" height=\"48\" fill=%q stroke=%q/>\n", x+12, y+16, hexVal, p.upper("separator"))
 		fmt.Fprintf(&b, "<text x=\"%d\" y=\"%d\" fill=%q font-family=\"Google Sans, sans-serif\" font-size=\"15\">%s</text>\n", x+64, y+33, p.upper("foreground"), sw.label)
 		fmt.Fprintf(&b, "<text x=\"%d\" y=\"%d\" fill=%q font-family=\"Google Sans Code, monospace\" font-size=\"14\">%s</text>\n", x+64, y+55, p.upper("foreground"), hexVal)
 	}

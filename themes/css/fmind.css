@@ -1,9 +1,10 @@
+/* Generated from DESIGN.md by theme-ops generate; do not edit directly. */
 :root {
   --fmind-color-canvas: #ffffff;
   --fmind-color-surface: #f8f9fa;
   --fmind-color-panel: #f1f3f4;
   --fmind-color-hairline: #dadce0;
-  --fmind-color-border: #9aa0a6;
+  --fmind-color-separator: #9aa0a6;
   --fmind-color-muted: #595d62;
   --fmind-color-foreground: #202124;
   --fmind-color-primary: #174ea6;

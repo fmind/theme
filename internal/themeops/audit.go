@@ -76,9 +76,13 @@ type auditPayload struct {
 	Vulnerabilities []auditVuln `json:"vulnerabilities"`
 }
 
-// RunMiseAudit audits the root and screenshots mise locks, warning on unfixed advisories and failing on fixable ones.
+// RunMiseAudit audits the root, artworks, and screenshots mise locks, warning on unfixed advisories and failing on fixable ones.
 func RunMiseAudit(ctx context.Context, root string, stderr io.Writer) error {
-	return runMiseAuditWith(ctx, root, []string{".", "screenshots"}, runCommand, stderr)
+	env := miseEnv()
+	execFn := func(c context.Context, dir string, args []string, timeout time.Duration) (cmdResult, error) {
+		return runCommandEnv(c, env, dir, args, timeout)
+	}
+	return runMiseAuditWith(ctx, root, []string{".", "artworks", "screenshots"}, execFn, stderr)
 }
 
 func runMiseAuditWith(

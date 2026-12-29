@@ -60,30 +60,20 @@ var (
 	ghosttyPaletteRe = regexp.MustCompile(`(?m)^palette\s*=\s*(\d+)=(#[0-9a-fA-F]{6})\s*$`)
 	kittyColorRe     = regexp.MustCompile(`(?m)^color(\d+)\s+(#[0-9a-fA-F]{6})\s*$`)
 	nvimTermColorRe  = regexp.MustCompile(`(?m)^vim\.g\.terminal_color_(\d+)\s*=\s*"(#[0-9a-fA-F]{6})"\s*$`)
-	cssCommentRe     = regexp.MustCompile(`(?s)/\*.*?\*/`)
 )
 
 func loadExpectedANSI(t *testing.T, root string) [16]string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(root, "checks/palette.yaml"))
+	repoRoot, err := os.OpenRoot(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var pal struct {
-		ANSI map[string]string `yaml:"ansi"`
-	}
-	if err := yaml.Unmarshal(raw, &pal); err != nil {
+	defer func() { _ = repoRoot.Close() }()
+	p, err := loadPaletteSpec(repoRoot)
+	if err != nil {
 		t.Fatal(err)
 	}
-	var out [16]string
-	for i, name := range ansiSlotNames {
-		v, ok := pal.ANSI[name]
-		if !ok {
-			t.Fatalf("checks/palette.yaml missing ansi.%s", name)
-		}
-		out[i] = strings.ToLower(v)
-	}
-	return out
+	return p.ansi
 }
 
 func parseIndexedANSI(text string, re *regexp.Regexp) ([16]string, error) {
@@ -392,35 +382,17 @@ func TestTerminalPortsMatchPaletteANSI(t *testing.T) {
 
 type cssRuleMap map[string]map[string]string
 
-func normalizeCSSSpace(s string) string {
-	return strings.Join(strings.Fields(s), " ")
-}
-
-func parseDeclarations(body string) map[string]string {
-	decls := make(map[string]string)
-	for raw := range strings.SplitSeq(body, ";") {
-		prop, val, ok := strings.Cut(raw, ":")
-		if !ok {
-			continue
-		}
-		prop = normalizeCSSSpace(prop)
-		val = normalizeCSSSpace(val)
-		if prop != "" && val != "" {
-			decls[prop] = val
-		}
-	}
-	return decls
-}
-
 func mergeCSSRule(dst cssRuleMap, selector, body string) {
-	decls := parseDeclarations(body)
-	if len(decls) == 0 {
+	parsed := parseGenCSSDecls(body)
+	if len(parsed) == 0 {
 		return
 	}
 	if dst[selector] == nil {
-		dst[selector] = make(map[string]string, len(decls))
+		dst[selector] = make(map[string]string, len(parsed))
 	}
-	maps.Copy(dst[selector], decls)
+	for _, d := range parsed {
+		dst[selector][d.prop] = d.val
+	}
 }
 
 func cloneCSSRuleMap(src cssRuleMap) cssRuleMap {
@@ -456,31 +428,6 @@ func extractCSSBlock(src, anchor string) (string, error) {
 	return "", fmt.Errorf("unclosed CSS block for %q", anchor)
 }
 
-func splitCSSSelectors(header string) []string {
-	var out []string
-	depth := 0
-	start := 0
-	for i := range len(header) {
-		switch header[i] {
-		case '(':
-			depth++
-		case ')':
-			depth--
-		case ',':
-			if depth == 0 {
-				if sel := normalizeCSSSpace(header[start:i]); sel != "" {
-					out = append(out, sel)
-				}
-				start = i + 1
-			}
-		}
-	}
-	if sel := normalizeCSSSpace(header[start:]); sel != "" {
-		out = append(out, sel)
-	}
-	return out
-}
-
 func collectFlatCSSRules(block string) cssRuleMap {
 	out := make(cssRuleMap)
 	rest := block
@@ -493,38 +440,33 @@ func collectFlatCSSRules(block string) cssRuleMap {
 		if closeIdx < 0 {
 			break
 		}
-		selHeader := normalizeCSSSpace(rest[:open])
+		selHeader := normalizeCSSSelector(rest[:open])
 		body := rest[open+1 : open+1+closeIdx]
-		for _, sel := range splitCSSSelectors(selHeader) {
-			mergeCSSRule(out, sel, body)
+		for _, sel := range splitGenCSSSelectors(selHeader) {
+			mergeCSSRule(out, normalizeCSSSelector(sel), body)
 		}
 		rest = rest[open+1+closeIdx+1:]
 	}
 	return out
 }
 
-func parseMermaidHostCSS(src string) (light, dark cssRuleMap) {
-	cleaned := cssCommentRe.ReplaceAllString(src, "")
+func parseMermaidHostCSS(src string) (light, dark cssRuleMap, err error) {
+	cleaned := genCSSCommentRe.ReplaceAllString(src, "")
 	light = make(cssRuleMap)
 	darkOverrides := make(cssRuleMap)
-	const darkPrefix = `:is([data-theme="dark"], [data-md-color-scheme="slate"], .dark) `
 	for sel, decls := range collectFlatCSSRules(cleaned) {
-		if stripped, ok := strings.CutPrefix(sel, darkPrefix); ok {
-			sel = normalizeCSSSpace(stripped)
-			if strings.HasPrefix(sel, ".mermaid-") {
-				if darkOverrides[sel] == nil {
-					darkOverrides[sel] = make(map[string]string)
-				}
-				maps.Copy(darkOverrides[sel], decls)
-			}
-			continue
+		norm, isDark, cerr := classifyMermaidSelector(sel)
+		if cerr != nil {
+			return nil, nil, cerr
 		}
-		if strings.HasPrefix(sel, ".mermaid-") {
-			if light[sel] == nil {
-				light[sel] = make(map[string]string)
-			}
-			maps.Copy(light[sel], decls)
+		target := light
+		if isDark {
+			target = darkOverrides
 		}
+		if target[norm] == nil {
+			target[norm] = make(map[string]string)
+		}
+		maps.Copy(target[norm], decls)
 	}
 	dark = cloneCSSRuleMap(light)
 	for sel, decls := range darkOverrides {
@@ -533,13 +475,13 @@ func parseMermaidHostCSS(src string) (light, dark cssRuleMap) {
 		}
 		maps.Copy(dark[sel], decls)
 	}
-	return light, dark
+	return light, dark, nil
 }
 
 func collectNestedMermaidCSS(block string) cssRuleMap {
 	out := make(cssRuleMap)
 	for sel, decls := range collectFlatCSSRules(block) {
-		sel = normalizeCSSSpace(strings.TrimPrefix(sel, "& "))
+		sel = normalizeCSSSelector(strings.TrimPrefix(sel, "& "))
 		if strings.HasPrefix(sel, ".mermaid-") {
 			if out[sel] == nil {
 				out[sel] = make(map[string]string)
@@ -551,11 +493,15 @@ func collectNestedMermaidCSS(block string) cssRuleMap {
 }
 
 func parseZensicalMermaidCSS(src string) (light, dark cssRuleMap, err error) {
-	cleaned := cssCommentRe.ReplaceAllString(src, "")
-	defaultBlock, err := extractCSSBlock(cleaned, `[data-md-color-scheme="default"]`)
+	defaultRaw, err := extractCSSBlock(src, `[data-md-color-scheme="default"]`)
 	if err != nil {
 		return nil, nil, err
 	}
+	if _, afterMarker, ok := strings.Cut(defaultRaw, zensicalMermaidMarker); ok {
+		defaultRaw = afterMarker
+	}
+	defaultBlock := genCSSCommentRe.ReplaceAllString(defaultRaw, "")
+	cleaned := genCSSCommentRe.ReplaceAllString(src, "")
 	slateBlock, err := extractCSSBlock(cleaned, `[data-md-color-scheme="slate"]`)
 	if err != nil {
 		return nil, nil, err
@@ -577,7 +523,10 @@ func TestZensicalMermaidCSSParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mLight, mDark := parseMermaidHostCSS(string(mermaidRaw))
+	mLight, mDark, err := parseMermaidHostCSS(string(mermaidRaw))
+	if err != nil {
+		t.Fatal(err)
+	}
 	zLight, zDark, err := parseZensicalMermaidCSS(string(zensicalRaw))
 	if err != nil {
 		t.Fatal(err)
@@ -597,12 +546,17 @@ func TestMermaidCSSParityParser(t *testing.T) {
 	t.Parallel()
 	mermaid := `.mermaid-sequence .messageText { stroke: #ffffff; }`
 	zensical := `[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #174ea6;
+  ` + zensicalMermaidMarker + `
   & .mermaid-sequence .messageText { stroke: #202124; }
 }
 [data-md-color-scheme="slate"] {
   & .mermaid-flowchart .edgeLabel rect { stroke: none; }
 }`
-	mLight, mDark := parseMermaidHostCSS(mermaid)
+	mLight, mDark, err := parseMermaidHostCSS(mermaid)
+	if err != nil {
+		t.Fatal(err)
+	}
 	zLight, zDark, err := parseZensicalMermaidCSS(zensical)
 	if err != nil {
 		t.Fatal(err)
@@ -612,5 +566,8 @@ func TestMermaidCSSParityParser(t *testing.T) {
 	}
 	if cmp.Equal(mDark, zDark) {
 		t.Error("expected missing dark selector to produce non-empty diff")
+	}
+	if _, _, err := parseMermaidHostCSS(`.not-mermaid { color: #202124; }`); err == nil {
+		t.Error("expected non-.mermaid- selector to fail parseMermaidHostCSS")
 	}
 }

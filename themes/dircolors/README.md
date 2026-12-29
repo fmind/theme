@@ -2,13 +2,13 @@
 
 Fmind theme for [dircolors](https://www.gnu.org/software/coreutils/).
 
-Files: [.dircolors](.dircolors).
+Files: [fmind.dircolors](fmind.dircolors).
 
 Format: [dircolors invocation](https://www.gnu.org/software/coreutils/manual/html_node/dircolors-invocation.html) · [dircolors.hin](https://github.com/coreutils/coreutils/blob/master/src/dircolors.hin)
 
 ## Installation
 
-Copy [.dircolors](.dircolors) to `~/.dircolors`, then evaluate it in `~/.bashrc` or `~/.zshrc`:
+Copy [fmind.dircolors](fmind.dircolors) to `~/.dircolors`, then evaluate it in `~/.bashrc` or `~/.zshrc`:
 
 ```sh
 eval "$(dircolors -b ~/.dircolors)"

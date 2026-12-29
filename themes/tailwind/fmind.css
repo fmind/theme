@@ -1,9 +1,10 @@
+/* Generated from DESIGN.md by theme-ops generate; do not edit directly. */
 @theme {
   --color-canvas: #ffffff;
   --color-surface: #f8f9fa;
   --color-panel: #f1f3f4;
   --color-hairline: #dadce0;
-  --color-border: #9aa0a6;
+  --color-separator: #9aa0a6;
   --color-muted: #595d62;
   --color-foreground: #202124;
   --color-primary: #174ea6;

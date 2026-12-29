@@ -2,7 +2,6 @@ package themeops
 
 import (
 	"bytes"
-	"encoding/json/v2"
 	"fmt"
 	"math"
 	"os"
@@ -17,15 +16,15 @@ import (
 )
 
 var (
-	hexRunRe    = regexp.MustCompile(`(?i)#([0-9a-f]{8}|[0-9a-f]{6})`)
-	bareHex6Re  = regexp.MustCompile(`[0-9a-fA-F]{6}`)
-	sgrRGBRe    = regexp.MustCompile(`(?:38|48|58)(?:;2;|:2::?)(\d{1,3})[;:](\d{1,3})[;:](\d{1,3})`)
-	sgrANSIRe   = regexp.MustCompile(`(?:\\e|\\E|\\033|\\x1[bB])\[([0-9;:]+)m`)
-	sgrEnvRe    = regexp.MustCompile(`\b(LS_COLORS|GREP_COLORS|JQ_COLORS)=\$?['"]([^'"]+)['"]`)
-	ripgrepRGB  = regexp.MustCompile(`(?:fg|bg):(\d{1,3}),(\d{1,3}),(\d{1,3})`)
-	cssRGBRe    = regexp.MustCompile(`rgba?\(\s*(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*[,/][^)]*)?\)`)
-	bareHexFile = map[string]bool{
-		"themes/base16/fmind.yaml":         true,
+	hexRunRe        = regexp.MustCompile(`(?i)#([0-9a-f]{8}|[0-9a-f]{6})`)
+	bareHex6Re      = regexp.MustCompile(`[0-9a-fA-F]{6}`)
+	sgrRGBRe        = regexp.MustCompile(`(?:38|48|58);2;(\d{1,3});(\d{1,3});(\d{1,3})`)
+	sgrColonTokenRe = regexp.MustCompile(`(?:38|48|58):2(?::\d*){3,4}`)
+	sgrANSIRe       = regexp.MustCompile(`(?:\\e|\\E|\\033|\\x1[bB])\[([0-9;:]+)m`)
+	sgrEnvRe        = regexp.MustCompile(`\b(LS_COLORS|GREP_COLORS|JQ_COLORS)=\$?['"]([^'"]+)['"]`)
+	ripgrepRGB      = regexp.MustCompile(`(?:fg|bg):(\d{1,3}),(\d{1,3}),(\d{1,3})`)
+	cssRGBRe        = regexp.MustCompile(`rgba?\(\s*(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*,\s*|\s+)(\d{1,3})(?:\s*[,/][^)]*)?\)`)
+	bareHexFile     = map[string]bool{
 		"themes/fish/fmind.theme":          true,
 		"themes/jetbrains/fmind.icls":      true,
 		"themes/matplotlib/fmind.mplstyle": true,
@@ -207,13 +206,18 @@ func fileOffPaletteColors(rel, text string, colors map[string]bool) ([]string, i
 			bad = append(bad, fmt.Sprintf("%s: %s;%s;%s", rel, m[1], m[2], m[3]))
 		}
 	}
+	for _, tok := range sgrColonTokenRe.FindAllString(text, -1) {
+		for _, item := range checkColonTruecolor(tok, colors) {
+			bad = append(bad, fmt.Sprintf("%s: %s", rel, item))
+		}
+	}
 	ansiHits := sgrANSIRe.FindAllStringSubmatch(text, -1)
 	for _, m := range ansiHits {
 		for _, item := range badSGR(m[1], colors) {
 			bad = append(bad, fmt.Sprintf("%s: %s", rel, item))
 		}
 	}
-	if filepath.Base(rel) == ".dircolors" {
+	if strings.HasSuffix(rel, ".dircolors") {
 		for line := range strings.SplitSeq(text, "\n") {
 			if idx := strings.IndexByte(line, '#'); idx >= 0 {
 				line = line[:idx]
@@ -251,22 +255,6 @@ func fileOffPaletteColors(rel, text string, colors map[string]bool) ([]string, i
 			}
 			for _, item := range badSGR(sgr, colors) {
 				bad = append(bad, fmt.Sprintf("%s: %s", rel, item))
-			}
-		}
-	}
-	if rel == "themes/chrome/manifest.json" {
-		var manifest struct {
-			Theme struct {
-				Colors map[string][]int `json:"colors"`
-			} `json:"theme"`
-		}
-		if err := json.Unmarshal([]byte(text), &manifest); err != nil {
-			bad = append(bad, fmt.Sprintf("%s: invalid json: %v", rel, err))
-		} else {
-			for k, rgb := range manifest.Theme.Colors {
-				if len(rgb) != 3 || !isValidRGB(rgb[0], rgb[1], rgb[2], colors) {
-					bad = append(bad, fmt.Sprintf("%s: theme.colors.%s=%v", rel, k, rgb))
-				}
 			}
 		}
 	}
@@ -408,22 +396,39 @@ func TestHexAndSGRValidators(t *testing.T) {
 		}
 	}
 
+	// ISO-8613-6 colon truecolor sequences (5-part, empty colorspace, numeric colorspace) validate accurately in fileOffPaletteColors.
+	for _, validColon := range []string{
+		`printf '\e[38:2::23:78:166m'`,
+		`printf '\e[48:2:0:210:227:252m'`,
+		`printf '\e[38:2:23:78:166m'`,
+	} {
+		if bad, _, _ := fileOffPaletteColors("README.md", validColon, colors); len(bad) != 0 {
+			t.Errorf("expected valid colon truecolor %q to pass, got %v", validColon, bad)
+		}
+	}
+	for _, invalidColon := range []string{
+		`printf '\e[38:2:0:1:2:3m'`,
+		`printf '\e[38:2:23:78:166:0m'`,
+		`raw 38:2:23:78:166:0`,
+	} {
+		if bad, _, _ := fileOffPaletteColors("README.md", invalidColon, colors); len(bad) == 0 {
+			t.Errorf("expected invalid colon truecolor %q to fail", invalidColon)
+		}
+	}
+
 	// .dircolors strips inline comments and rejects malformed single-token lines.
-	if bad, _, _ := fileOffPaletteColors("themes/dircolors/.dircolors", "DIR 01;34 # directories\n", colors); len(bad) != 0 {
+	if bad, _, _ := fileOffPaletteColors("themes/dircolors/fmind.dircolors", "DIR 01;34 # directories\n", colors); len(bad) != 0 {
 		t.Errorf("expected valid dircolors inline comment to pass, got %v", bad)
 	}
-	if bad, _, _ := fileOffPaletteColors("themes/dircolors/.dircolors", "ORPHAN\n", colors); len(bad) == 0 {
+	if bad, _, _ := fileOffPaletteColors("themes/dircolors/fmind.dircolors", "ORPHAN\n", colors); len(bad) == 0 {
 		t.Error("expected malformed single-token dircolors line to fail")
 	}
 
 	// Non-hex encodings fail closed on off-palette values.
-	if bad, _, _ := fileOffPaletteColors("themes/chrome/manifest.json", `{"theme":{"colors":{"frame":[1,2,3]}}}`, colors); len(bad) == 0 {
-		t.Error("expected off-palette Chrome RGB array to fail")
-	}
 	if bad, _, _ := fileOffPaletteColors("themes/ripgrep/fmind.ripgreprc", "--colors=path:fg:1,2,3\n", colors); len(bad) == 0 {
 		t.Error("expected off-palette ripgrep RGB triplet to fail")
 	}
-	if bad, _, _ := fileOffPaletteColors("themes/jupyterlab/custom.css", "body { color: rgba(1, 2, 3, 0.5); }\n", colors); len(bad) == 0 {
+	if bad, _, _ := fileOffPaletteColors("themes/zensical/fmind.css", "body { color: rgba(1, 2, 3, 0.5); }\n", colors); len(bad) == 0 {
 		t.Error("expected off-palette CSS rgba() triplet to fail")
 	}
 	for _, css := range []string{"body { color: rgb(1 2 3); }\n", "body { color: rgb(1 2 3 / 50%); }\n"} {

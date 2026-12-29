@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="fmind/theme: Light design system and native themes for dev tools" width="760">
+  <img src="screenshots/banner.svg" alt="fmind/theme: Light design system and native themes for dev tools" width="760">
 </p>
 
 # fmind/theme
@@ -28,7 +28,7 @@ mindmap
     Docs & Visuals
       CSS & Tailwind
       Zensical & Mermaid
-      D2, Typst, VHS
+      Typst & VHS
 ```
 
 ## Features
@@ -50,16 +50,15 @@ Copy the target file under `themes/<tool>/` directly into your tool configuratio
 
 ### Design system
 
-| Consumer          | File                                                                                                   |
-| :---------------- | :----------------------------------------------------------------------------------------------------- |
-| Coding agents     | [DESIGN.md](DESIGN.md) (deployed to `~/.agents/DESIGN.md` by `fmind/dot`)                              |
-| Web pages         | [CSS](themes/css/), [Tailwind CSS](themes/tailwind/), or [daisyUI](themes/daisyui/)                    |
-| Docs sites        | [Zensical](themes/zensical/) (also fits Material for MkDocs)                                           |
-| Code highlighting | [Pygments](themes/pygments/), [highlight.js](themes/highlightjs/), or [Prism](themes/prism/)           |
-| Diagrams          | [D2](themes/d2/), [Typst](themes/typst/), or [Mermaid](themes/mermaid/)                                |
-| Charts            | [Matplotlib](themes/matplotlib/) or [Streamlit](themes/streamlit/)                                     |
-| Recordings        | [VHS](themes/vhs/)                                                                                     |
-| Brand assets      | [Artwork](artworks/README.md), [social banners](banners/README.md), [wallpapers](wallpapers/README.md) |
+| Consumer      | File                                                                                                   |
+| :------------ | :----------------------------------------------------------------------------------------------------- |
+| Coding agents | [DESIGN.md](DESIGN.md) (deployed to `~/.agents/DESIGN.md` by `fmind/dot`)                              |
+| Web pages     | [CSS](themes/css/), [Tailwind CSS](themes/tailwind/), or [daisyUI](themes/daisyui/)                    |
+| Docs sites    | [Zensical](themes/zensical/) (also fits Material for MkDocs)                                           |
+| Diagrams      | [Typst](themes/typst/) or [Mermaid](themes/mermaid/)                                                   |
+| Charts        | [Matplotlib](themes/matplotlib/) or [Streamlit](themes/streamlit/)                                     |
+| Recordings    | [VHS](themes/vhs/)                                                                                     |
+| Brand assets  | [Artwork](artworks/README.md), [social banners](banners/README.md), [wallpapers](wallpapers/README.md) |
 
 ### Palette
 
@@ -71,7 +70,7 @@ Copy the target file under `themes/<tool>/` directly into your tool configuratio
 | Off-white     | `#F8F9FA` | —                                   | Soft web bands, bento containers                   |
 | Light gray    | `#F1F3F4` | —                                   | Panels, cursor line, neutral diffs                 |
 | Hairline gray | `#DADCE0` | —                                   | Quiet web card hairlines and dividers              |
-| Gray          | `#9AA0A6` | —                                   | Decorative borders and separators                  |
+| Gray          | `#9AA0A6` | —                                   | Decorative separators                              |
 | Dark gray     | `#595D62` | Comments, gutter, secondary text    | Control borders and ANSI bright black              |
 | Charcoal      | `#202124` | Body text, variables, punctuation   | Labels on bright fills, ANSI black and white       |
 | Dark blue     | `#174EA6` | Keywords, functions, keys, headings | Navigation, links, and ANSI blue                   |
@@ -94,12 +93,11 @@ Copy the target file under `themes/<tool>/` directly into your tool configuratio
 ### Themes
 
 - **Terminals**: [Alacritty](themes/alacritty/), [Ghostty](themes/ghostty/), [iTerm2](themes/iterm2/), [Kitty](themes/kitty/), [Prompt](themes/iterm2/README.md#prompt), [Terminal.app](themes/terminal-app/), [tmux](themes/tmux/), [Warp](themes/warp/), [WezTerm](themes/wezterm/), [Zellij](themes/zellij/).
-- **Shell and CLI**: [Atuin](themes/atuin/), [bat](themes/bat/), [btop](themes/btop/), [delta](themes/delta/), [dircolors](themes/dircolors/), [DuckDB](themes/duckdb/), [eza](themes/eza/), [fd](themes/dircolors/README.md#fd), [Fish](themes/fish/), [fzf](themes/fzf/), [Git](themes/git/), [GitHub CLI](themes/glamour/README.md#github-cli), [Glamour](themes/glamour/), [k9s](themes/k9s/), [LazyGit](themes/lazygit/), [lsd](themes/lsd/), [ripgrep](themes/ripgrep/), [Starship](themes/starship/), [Yazi](themes/yazi/), [zsh-syntax-highlighting](themes/zsh-syntax-highlighting/).
+- **Shell and CLI**: [Atuin](themes/atuin/), [bat](themes/bat/), [btop](themes/btop/), [delta](themes/delta/), [dircolors](themes/dircolors/), [DuckDB](themes/duckdb/), [eza](themes/eza/), [fd](themes/dircolors/README.md#fd), [Fish](themes/fish/), [fzf](themes/fzf/), [Git](themes/git/), [GitHub CLI](themes/glamour/README.md#github-cli), [Glamour](themes/glamour/), [k9s](themes/k9s/), [LazyGit](themes/lazygit/), [ripgrep](themes/ripgrep/), [Starship](themes/starship/), [Yazi](themes/yazi/), [zsh-syntax-highlighting](themes/zsh-syntax-highlighting/).
 - **Editors**: [Cursor](themes/vscode/README.md#cursor), [Helix](themes/helix/), [JetBrains](themes/jetbrains/), [lualine](themes/nvim/README.md#lualine), [Neovim](themes/nvim/), [Vim](themes/vim/), [VS Code](themes/vscode/), [Zed](themes/zed/).
-- **Coding agents**: [Antigravity App](themes/antigravity/), [Antigravity IDE](themes/vscode/README.md#antigravity), [Hermes Agent](themes/hermes-agent/), [OpenCode](themes/opencode/), [Pi Coding Agent](themes/pi-coding-agent/), [T3 Code](themes/t3code/).
-- **Sites and docs**: [CSS](themes/css/), [daisyUI](themes/daisyui/), [Django Admin](themes/django-admin/), [highlight.js](themes/highlightjs/), [Material for MkDocs](themes/zensical/README.md#material-for-mkdocs), [Prism](themes/prism/), [Pygments](themes/pygments/), [Starlight](themes/astro-starlight/), [Tailwind CSS](themes/tailwind/), [Zensical](themes/zensical/).
-- **Data and diagrams**: [D2](themes/d2/), [JupyterLab](themes/jupyterlab/), [Matplotlib](themes/matplotlib/), [Mermaid](themes/mermaid/), [Streamlit](themes/streamlit/), [Typst](themes/typst/), [VHS](themes/vhs/).
-- **Interchange**: [Base16](themes/base16/), [Chrome](themes/chrome/), [Microsoft Edge](themes/chrome/README.md#microsoft-edge), [Vivaldi](themes/chrome/README.md#vivaldi).
+- **Coding agents**: [Antigravity App](themes/antigravity/), [Antigravity IDE](themes/vscode/README.md#antigravity), [OpenCode](themes/opencode/), [Pi Coding Agent](themes/pi-coding-agent/).
+- **Sites and docs**: [CSS](themes/css/), [daisyUI](themes/daisyui/), [Material for MkDocs](themes/zensical/README.md#material-for-mkdocs), [Tailwind CSS](themes/tailwind/), [Zensical](themes/zensical/).
+- **Data and diagrams**: [Matplotlib](themes/matplotlib/), [Mermaid](themes/mermaid/), [Streamlit](themes/streamlit/), [Typst](themes/typst/), [VHS](themes/vhs/).
 
 ### Terminal delegation
 
@@ -143,17 +141,16 @@ export GROFF_NO_SGR=1
 
 ## Development
 
-| Task                               | Purpose                                                      |
-| :--------------------------------- | :----------------------------------------------------------- |
-| `mise install && mise run install` | Install pinned toolchain, Go modules, and Git hooks          |
-| `mise run tokens`                  | Regenerate CSS and Tailwind tokens from `DESIGN.md`          |
-| `mise run generate`                | Regenerate terminal, TextMate, Mermaid CSS, and SVG outputs  |
-| `mise run artwork`                 | Regenerate branding SVGs, PNGs, previews, and manifest       |
-| `mise run format`                  | Format Go sources, docs, and config files                    |
-| `mise run check`                   | Run offline static, design, link, leak, and workflow checks  |
-| `mise run test`                    | Run offline Go tests with the race detector                  |
-| `mise run all`                     | Run offline checks, tests, and build                         |
-| `mise run secure`                  | Run online vulnerability, workflow, and external link audits |
+| Task                               | Purpose                                                                       |
+| :--------------------------------- | :---------------------------------------------------------------------------- |
+| `mise install && mise run install` | Install pinned toolchain, Go modules, and Git hooks                           |
+| `mise run generate`                | Regenerate CSS, Tailwind, terminal, CLI, TextMate, Mermaid, and SVG outputs   |
+| `mise run artwork`                 | Regenerate branding SVGs, PNGs, previews, and manifest (`artworks/mise.toml`) |
+| `mise run format`                  | Format Go sources, docs, and config files                                     |
+| `mise run check`                   | Run offline static, design, link, leak, and workflow checks                   |
+| `mise run test`                    | Run offline Go and Typst tests with the race detector                         |
+| `mise run all`                     | Run offline checks, tests, and build                                          |
+| `mise run secure`                  | Run online vulnerability, workflow, and external link audits                  |
 
 See [AGENTS.md](AGENTS.md), [theme-port](.agents/skills/theme-port/SKILL.md), and [theme-release](.agents/skills/theme-release/SKILL.md) for contributing rules.
 

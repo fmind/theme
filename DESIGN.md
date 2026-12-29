@@ -7,7 +7,7 @@ colors:
   surface: "#F8F9FA"
   panel: "#F1F3F4"
   hairline: "#DADCE0"
-  border: "#9AA0A6"
+  separator: "#9AA0A6"
   muted: "#595D62"
   foreground: "#202124"
   primary: "#174EA6"
@@ -135,7 +135,7 @@ components:
     backgroundColor: "{colors.focus}"
     width: 2px
   divider:
-    backgroundColor: "{colors.border}"
+    backgroundColor: "{colors.separator}"
     height: 1px
   divider-hairline:
     backgroundColor: "{colors.hairline}"
@@ -227,7 +227,7 @@ The palette is the 15 Google News colors plus eight custom shades (white, off-wh
 - **Off-white (#F8F9FA, surface):** alternating web bands and borderless bento cards.
 - **Light gray (#F1F3F4, panel):** groups, panels, code blocks and neutral surfaces.
 - **Hairline gray (#DADCE0, hairline):** quiet web card borders and FAQ dividers, never text or form outlines.
-- **Gray (#9AA0A6, border):** diagram and terminal separators, never small text.
+- **Gray (#9AA0A6, separator):** diagram and terminal separators, never small text or form control borders.
 - **Dark gray (#595D62, muted):** secondary text, comments and interactive form control borders only.
 - **Charcoal (#202124, foreground):** body text, variables and punctuation.
 - **Dark blue (#174EA6, primary):** headings, links, keywords, calls and the logo frame. The single brand accent.

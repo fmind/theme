@@ -27,13 +27,13 @@ import (
 func TestRunDesignPaths(t *testing.T) {
 	t.Parallel()
 
-	// Real repository DESIGN.md and generated CSS/Tailwind files are valid and up to date.
+	// Real repository DESIGN.md is valid.
 	repoRoot, err := FindRoot()
 	if err != nil {
 		t.Fatal(err)
 	}
 	var errBuf bytes.Buffer
-	if err := RunDesign(t.Context(), repoRoot, false, &errBuf); err != nil {
+	if err := RunDesign(t.Context(), repoRoot, &errBuf); err != nil {
 		t.Fatalf("repo DESIGN.md check failed: %v stderr=%q", err, errBuf.String())
 	}
 
@@ -41,58 +41,18 @@ func TestRunDesignPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	newTempRepo := func(designContent []byte) (string, string, string) {
+	newTempRepo := func(designContent []byte) string {
 		t.Helper()
 		dir := t.TempDir()
-		cssPath := filepath.Join(dir, "themes/css/fmind.css")
-		twPath := filepath.Join(dir, "themes/tailwind/fmind.css")
 		if err := atomicWriteFile(filepath.Join(dir, "DESIGN.md"), designContent); err != nil {
 			t.Fatal(err)
 		}
-		if err := atomicWriteFile(cssPath, []byte("/* stale */\n")); err != nil {
-			t.Fatal(err)
-		}
-		if err := atomicWriteFile(twPath, []byte("/* stale */\n")); err != nil {
-			t.Fatal(err)
-		}
-		return dir, cssPath, twPath
+		return dir
 	}
 
-	// Clean --write generates deterministic CSS custom properties and idiomatic Tailwind v4 tokens.
-	dir, cssPath, twPath := newTempRepo(repoDesign)
-	errBuf.Reset()
-	if err := RunDesign(t.Context(), dir, true, &errBuf); err != nil {
-		t.Fatalf("expected --write success, got %v stderr=%q", err, errBuf.String())
-	}
-	firstCSS, _ := os.ReadFile(cssPath)
-	firstTW, _ := os.ReadFile(twPath)
-	if !strings.Contains(string(firstCSS), "--fmind-font-sans:") || !strings.Contains(string(firstCSS), "--fmind-text-headline-lg: 36px;") {
-		t.Fatalf("CSS output missing expected typography vars:\n%s", string(firstCSS))
-	}
-	if !strings.Contains(string(firstTW), "--spacing: 4px;") || strings.Contains(string(firstTW), "--spacing-xl:") || !strings.Contains(string(firstTW), "--container-reading-width: 768px;") || !strings.Contains(string(firstTW), "--text-headline-lg--line-height: 1.2;") {
-		t.Fatalf("Tailwind output missing expected v4 tokens:\n%s", string(firstTW))
-	}
-	// Check passes after --write, and second --write is byte-identical.
-	errBuf.Reset()
-	if err := RunDesign(t.Context(), dir, false, &errBuf); err != nil {
-		t.Fatalf("expected check pass after --write, got %v stderr=%q", err, errBuf.String())
-	}
-	if err := RunDesign(t.Context(), dir, true, &errBuf); err != nil {
-		t.Fatalf("expected second --write success, got %v", err)
-	}
-	secondCSS, _ := os.ReadFile(cssPath)
-	secondTW, _ := os.ReadFile(twPath)
-	if !bytes.Equal(firstCSS, secondCSS) || !bytes.Equal(firstTW, secondTW) {
-		t.Fatal("RunDesign --write output is not deterministic")
-	}
-
-	// Stale output is reported with diff and fails check.
-	if err := atomicWriteFile(cssPath, []byte("/* stale css */\n")); err != nil {
-		t.Fatal(err)
-	}
-	errBuf.Reset()
-	if err := RunDesign(t.Context(), dir, false, &errBuf); err == nil || !strings.Contains(errBuf.String(), "themes/css/fmind.css is out of date") {
-		t.Fatalf("expected stale CSS failure, err=%v stderr=%q", err, errBuf.String())
+	// Clean temp DESIGN.md passes.
+	if err := RunDesign(t.Context(), newTempRepo(repoDesign), &errBuf); err != nil {
+		t.Fatalf("expected clean RunDesign pass, got %v stderr=%q", err, errBuf.String())
 	}
 
 	// Broken token reference, low contrast, missing section, missing canonical color, and duplicate key fail lint.
@@ -213,17 +173,34 @@ func TestRunDesignPaths(t *testing.T) {
 			},
 			wantErr: `"bad\nkey"`,
 		},
+		{
+			name: "unknown component property typo",
+			mutate: func(s string) string {
+				return strings.Replace(s, `textColor: "{colors.canvas}"`, `textcolor: "{colors.canvas}"`, 1)
+			},
+			wantErr: "unknown key",
+		},
+		{
+			name: "invalid component key",
+			mutate: func(s string) string {
+				return strings.Replace(s, "  button-primary:\n", "  Button_Primary:\n", 1)
+			},
+			wantErr: "component key",
+		},
+		{
+			name: "yaml alias in DESIGN.md",
+			mutate: func(s string) string {
+				return strings.Replace(s, "  canvas: \"#FFFFFF\"\n  surface: \"#F8F9FA\"\n", "  canvas: &c \"#FFFFFF\"\n  surface: *c\n", 1)
+			},
+			wantErr: "alias",
+		},
 	}
 	for _, tc := range cases {
-		badDir, badCSS, _ := newTempRepo([]byte(tc.mutate(string(repoDesign))))
+		badDir := newTempRepo([]byte(tc.mutate(string(repoDesign))))
 		errBuf.Reset()
-		err := RunDesign(t.Context(), badDir, true, &errBuf)
+		err := RunDesign(t.Context(), badDir, &errBuf)
 		if err == nil || (!strings.Contains(errBuf.String(), tc.wantErr) && !strings.Contains(err.Error(), tc.wantErr)) {
 			t.Errorf("%s: want %q, got err=%v stderr=%q", tc.name, tc.wantErr, err, errBuf.String())
-		}
-		gotCSS, _ := os.ReadFile(badCSS)
-		if string(gotCSS) != "/* stale */\n" {
-			t.Errorf("%s: --write mutated CSS on lint failure: %q", tc.name, string(gotCSS))
 		}
 	}
 }
@@ -241,8 +218,9 @@ func TestRunMiseAuditPaths(t *testing.T) {
 
 	// Clean exit 0 passes.
 	var errBuf bytes.Buffer
-	if err := runMiseAuditWith(t.Context(), t.TempDir(), []string{".", "screenshots"}, makeExec(map[string]cmdResult{
+	if err := runMiseAuditWith(t.Context(), t.TempDir(), []string{".", "artworks", "screenshots"}, makeExec(map[string]cmdResult{
 		".":           {Stdout: `{"vulnerabilities":[]}`, ExitCode: 0},
+		"artworks":    {Stdout: `{"vulnerabilities":[]}`, ExitCode: 0},
 		"screenshots": {Stdout: `{"vulnerabilities":[]}`, ExitCode: 0},
 	}, nil), &errBuf); err != nil {
 		t.Fatalf("expected clean audit, got %v", err)
@@ -353,6 +331,24 @@ func TestArtworkManifestAndVariants(t *testing.T) {
 		t.Fatalf("manifest inputs mismatch (-want +got):\n%s", diff)
 	}
 
+	repoRoot, err := os.OpenRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = repoRoot.Close() }()
+	art, _, _, err := buildArtworkComposition(repoRoot)
+	if err != nil {
+		t.Fatalf("buildArtworkComposition: %v", err)
+	}
+	wantComp := []byte(svgDocument(artworkWidth, artworkHeight, art))
+	gotComp, err := readRegularFileInRoot(repoRoot, "artworks/composition.svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(gotComp, wantComp) {
+		t.Error("artworks/composition.svg is out of date; run `mise run artwork`")
+	}
+
 	if len(manifest.Exports) != len(variants) {
 		t.Fatalf("manifest exports = %d, want %d", len(manifest.Exports), len(variants))
 	}
@@ -379,7 +375,7 @@ func TestArtworkManifestAndVariants(t *testing.T) {
 		if len(data) != rec.Bytes {
 			t.Errorf("%s bytes = %d, want %d", rec.File, len(data), rec.Bytes)
 		}
-		svgBytes, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rec.SVG)))
+		svgBytes, err := readRegularFileInRoot(repoRoot, rec.SVG)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -389,6 +385,9 @@ func TestArtworkManifestAndVariants(t *testing.T) {
 		}
 		if rootTag != "svg" {
 			t.Errorf("%s root tag = %q, want svg", rec.SVG, rootTag)
+		}
+		if !bytes.Equal(svgBytes, v.renderSVG(art)) {
+			t.Errorf("%s is out of date; run `mise run artwork`", rec.SVG)
 		}
 		manifestAssets = append(manifestAssets, rec.File, rec.SVG)
 	}
@@ -404,19 +403,109 @@ func TestArtworkManifestAndVariants(t *testing.T) {
 	}
 }
 
-func TestScreenshotHelpers(t *testing.T) {
+func TestScreenshotStagingAndToolResolution(t *testing.T) {
 	t.Parallel()
 	root, err := FindRoot()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, src := range themeFiles {
-		if !isRegularFile(filepath.Join(root, "themes", filepath.FromSlash(src))) {
-			t.Errorf("themes/%s missing", src)
+	repoRoot, err := os.OpenRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = repoRoot.Close() }()
+
+	fakeFontDir := t.TempDir()
+	fontPath := filepath.Join(fakeFontDir, "GoogleSansCode-Regular.ttf")
+	siblingPath := filepath.Join(fakeFontDir, "GoogleSansCode-Bold.ttf")
+	if err := os.WriteFile(fontPath, []byte("regular"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(siblingPath, []byte("bold"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	fakeBinDir := t.TempDir()
+	binaries := make(map[string]string, len(screenshotTools))
+	for _, tool := range screenshotTools {
+		p := filepath.Join(fakeBinDir, tool)
+		if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		binaries[tool] = p
+	}
+
+	work := t.TempDir()
+	env, err := stageScreenshotWorkspace(repoRoot, work, binaries, fontPath)
+	if err != nil {
+		t.Fatalf("stageScreenshotWorkspace failed: %v", err)
+	}
+	for _, rel := range []string{
+		"demo.tape",
+		"editor.lua",
+		"theme.tape",
+		"sample.py",
+		"sample.md",
+		"config.kdl",
+		"layout.kdl",
+		"shell.fish",
+		"home/.config/nvim/colors/fmind.lua",
+		"home/.config/fish/themes/fmind.theme",
+		"home/.config/bat/themes/fmind.tmTheme",
+		"home/.config/zellij/themes/fmind.kdl",
+		"home/.local/share/fonts/GoogleSansCode-Regular.ttf",
+		"home/.local/share/fonts/GoogleSansCode-Bold.ttf",
+	} {
+		if !isRegularFile(filepath.Join(work, filepath.FromSlash(rel))) {
+			t.Errorf("staged workspace missing %s", rel)
 		}
 	}
-	if !isRegularFile(filepath.Join(root, "themes", filepath.FromSlash(vhsTheme))) {
-		t.Errorf("themes/%s missing", vhsTheme)
+	for _, tool := range screenshotTools {
+		link, err := os.Readlink(filepath.Join(work, "bin", tool))
+		if err != nil || link != binaries[tool] {
+			t.Errorf("staged bin/%s symlink = (%q, %v), want %q", tool, link, err, binaries[tool])
+		}
+	}
+	if !slices.Contains(env, "HOME="+filepath.Join(work, "home")) {
+		t.Errorf("staged env missing isolated HOME: %v", env)
+	}
+
+	// Symlink sample inside repo root fails closed during staging.
+	badRepo := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "secret.py")
+	if err := os.WriteFile(outside, []byte("secret = 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"screenshots/editor.lua", "screenshots/demo.tape", "themes/" + vhsTheme} {
+		if err := atomicWriteFile(filepath.Join(badRepo, filepath.FromSlash(rel)), []byte("ok\n")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, src := range themeFiles {
+		if err := atomicWriteFile(filepath.Join(badRepo, "themes", filepath.FromSlash(src)), []byte("ok\n")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(badRepo, "screenshots/samples"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(badRepo, "screenshots/samples/sample.py")); err != nil {
+		t.Fatal(err)
+	}
+	badRoot, err := os.OpenRoot(badRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = badRoot.Close() }()
+	if _, err := stageScreenshotWorkspace(badRoot, t.TempDir(), binaries, fontPath); err == nil {
+		t.Fatal("expected symlink sample.py to fail staging")
+	}
+}
+
+func TestResolveScreenshotToolsMissing(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	if _, err := resolveScreenshotTools(t.Context(), t.TempDir()); err == nil || !strings.Contains(err.Error(), "install ") {
+		t.Fatalf("resolveScreenshotTools with empty PATH = %v, want install hint", err)
 	}
 }
 
@@ -520,10 +609,15 @@ func TestWriteArtworkManifestDeterministic(t *testing.T) {
 	if err := os.Symlink(filepath.Join(artworkDir, "a.ttf"), filepath.Join(artworkDir, "skip.png")); err != nil {
 		t.Fatal(err)
 	}
+	artworkRoot, err := os.OpenRoot(artworkDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = artworkRoot.Close() }()
 	dst := filepath.Join(t.TempDir(), "manifest.json")
 	var baseline []byte
 	for i := range 5 {
-		if err := writeArtworkManifest(artworkDir, nil, dst); err != nil {
+		if err := writeArtworkManifest(artworkRoot, nil, dst); err != nil {
 			t.Fatalf("run %d writeArtworkManifest: %v", i+1, err)
 		}
 		data, err := os.ReadFile(dst)
@@ -652,5 +746,62 @@ func TestFSAndDiagnosticHelpers(t *testing.T) {
 	diag := diagnosticLine(long)
 	if !strings.HasPrefix(diag, "hello ") || !strings.HasSuffix(diag, "...") || len(diag) != maxDiagnosticLen+3 {
 		t.Errorf("diagnosticLine unexpected result: len=%d val=%.40s...%s", len(diag), diag, diag[len(diag)-10:])
+	}
+
+	// atomicWriteFileInRoot preserves permissions and rejects traversal and symlinks.
+	rootDir := t.TempDir()
+	outsideFile := filepath.Join(t.TempDir(), "outside.txt")
+	if err := os.WriteFile(outsideFile, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rootDir, "perm.txt"), []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outsideFile, filepath.Join(rootDir, "link.txt")); err != nil {
+		t.Fatal(err)
+	}
+	r, err := os.OpenRoot(rootDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = r.Close() }()
+	if err := atomicWriteFileInRoot(r, "perm.txt", []byte("new")); err != nil {
+		t.Fatalf("atomicWriteFileInRoot perm.txt: %v", err)
+	}
+	pInfo, err := r.Lstat("perm.txt")
+	if err != nil || pInfo.Mode().Perm() != 0o600 {
+		t.Errorf("atomicWriteFileInRoot perm = (%v, %v), want 600", pInfo, err)
+	}
+	if err := atomicWriteFileInRoot(r, "link.txt", []byte("evil")); err == nil {
+		t.Error("expected atomicWriteFileInRoot to reject symlink")
+	}
+	if err := atomicWriteFileInRoot(r, "../escape.txt", []byte("evil")); err == nil {
+		t.Error("expected atomicWriteFileInRoot to reject parent traversal")
+	}
+
+	// limitedBuffer enforces output cap even when subprocess exits on SIGPIPE/EPIPE.
+	lb := &limitedBuffer{limit: 4}
+	if _, err := lb.Write([]byte("ok")); err != nil {
+		t.Fatalf("limitedBuffer small write failed: %v", err)
+	}
+	if _, err := lb.Write([]byte("123")); !errors.Is(err, errOutputLimit) || !lb.overflow {
+		t.Fatalf("limitedBuffer overflow = (%v, overflow=%v), want errOutputLimit", err, lb.overflow)
+	}
+	if _, err := runCommandEnvWithLimit(t.Context(), toolEnv(), tmp, []string{"sh", "-c", "printf '0123456789abcdef'"}, 5*time.Second, 8); !errors.Is(err, errOutputLimit) {
+		t.Fatalf("runCommandEnvWithLimit overflow err = %v, want errOutputLimit", err)
+	}
+	filtered := filterEnv(
+		[]string{"PATH=/bin", "AWS_SECRET_ACCESS_KEY=leak", "MISE_LOCKED=1", "HOME=/tmp"},
+		[]string{"PATH", "HOME"},
+		[]string{"MISE_"},
+	)
+	if diff := cmp.Diff([]string{"PATH=/bin", "MISE_LOCKED=1", "HOME=/tmp"}, filtered); diff != "" {
+		t.Errorf("filterEnv mismatch (-want +got):\n%s", diff)
+	}
+	if msg := formatCmdFailure("tool", []string{"--flag"}, 2, "err line", "out line").Error(); !strings.Contains(msg, "exit 2") || !strings.Contains(msg, "err line") || !strings.Contains(msg, "out line") {
+		t.Errorf("formatCmdFailure = %q, want exit code, stderr, and stdout", msg)
+	}
+	if msg := formatCmdFailure("tool", []string{"--flag"}, 1, "", "").Error(); msg != "tool --flag failed (exit 1)" {
+		t.Errorf("formatCmdFailure empty = %q", msg)
 	}
 }

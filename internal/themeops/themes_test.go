@@ -1,18 +1,20 @@
 package themeops
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/go-cmp/cmp"
@@ -23,12 +25,9 @@ import (
 
 var (
 	semverRe         = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
-	pygmentsColorRe  = regexp.MustCompile(`^\s+[a-z_]+_color\s*=\s*"#[0-9a-fA-F]{6}"$`)
-	pygmentsEntryRe  = regexp.MustCompile(`^\s+[A-Z][A-Za-z.]*:\s*"([^"]+)",$`)
-	pygmentsTokenRe  = regexp.MustCompile(`^(?:no)?(?:bold|italic|underline)$|^(?:bg:|border:)?#[0-9a-fA-F]{6}$`)
 	typstColorsRe    = regexp.MustCompile(`(?s)#let colors = \((.*?)\n\)`)
 	typstColorItemRe = regexp.MustCompile(`([a-z-]+):\s*rgb\("(#[0-9a-fA-F]{6})"\)`)
-	releaseManifests = []string{"themes/antigravity/plugin.json", "themes/chrome/manifest.json", "themes/vscode/package.json"}
+	releaseManifests = []string{"themes/antigravity/plugin.json", "themes/vscode/package.json"}
 )
 
 func parseAllThemeTexts(t *testing.T, root string) map[string]string {
@@ -123,43 +122,16 @@ func TestPaletteContrastAndCoverage(t *testing.T) {
 		t.Fatalf("expected >= 20 text-bearing components checked in DESIGN.md, got %d", checkedComponents)
 	}
 
-	rawPal, err := os.ReadFile(filepath.Join(root, "checks/palette.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var pal struct {
-		Ground string            `yaml:"ground"`
-		Text   string            `yaml:"text"`
-		Gutter string            `yaml:"gutter"`
-		Roles  map[string]string `yaml:"roles"`
-		ANSI   map[string]string `yaml:"ansi"`
-	}
-	if err := yaml.Unmarshal(rawPal, &pal); err != nil {
-		t.Fatal(err)
-	}
-	fgSet := map[string]bool{pal.Text: true, pal.Gutter: true}
-	for _, v := range pal.Roles {
-		fgSet[v] = true
-	}
-	for _, v := range pal.ANSI {
-		fgSet[v] = true
-	}
-	groundLow := strings.ToLower(pal.Ground)
-	if !hex6Re.MatchString(groundLow) || !colors[groundLow] {
-		t.Fatalf("checks/palette.yaml ground %q must be a valid DESIGN.md #rrggbb color", pal.Ground)
-	}
-	for c := range fgSet {
-		low := strings.ToLower(c)
-		if !hex6Re.MatchString(low) {
-			t.Errorf("checks/palette.yaml color %q is not valid #rrggbb hex", c)
+	canvas := strings.ToLower(fm.Colors["canvas"])
+	for i, token := range canonicalANSITokens {
+		rawHex, ok := fm.Colors[token]
+		if !ok {
+			t.Errorf("ANSI slot %d references unknown DESIGN.md token %q", i, token)
 			continue
 		}
-		if !colors[low] {
-			t.Errorf("checks/palette.yaml color %s not in DESIGN.md", c)
-			continue
-		}
-		if ratio := wcagContrast(low, groundLow); ratio < 4.5 {
-			t.Errorf("contrast(%s, %s) = %.2f, want >= 4.5", c, pal.Ground, ratio)
+		low := strings.ToLower(rawHex)
+		if ratio := wcagContrast(low, canvas); ratio < 4.5 {
+			t.Errorf("ANSI slot %d contrast(%s, %s) = %.2f, want >= 4.5", i, low, canvas, ratio)
 		}
 	}
 }
@@ -189,82 +161,6 @@ func TestReleaseManifestVersions(t *testing.T) {
 	}
 	if diff := cmp.Diff(releaseManifests, checked); diff != "" {
 		t.Fatalf("release manifests mismatch (-want +got):\n%s", diff)
-	}
-}
-
-func validatePygmentsStyle(text string) error {
-	for _, marker := range []string{"class FmindStyle(Style):", `name = "Fmind"`, "background_color = "} {
-		if !strings.Contains(text, marker) {
-			return fmt.Errorf("missing %q", marker)
-		}
-	}
-	beforeStyles, after, ok := strings.Cut(text, "styles = {")
-	if !ok {
-		return errors.New("missing styles block")
-	}
-	for line := range strings.SplitSeq(beforeStyles, "\n") {
-		if strings.Contains(line, "_color") && !pygmentsColorRe.MatchString(line) {
-			return fmt.Errorf("invalid Pygments color attribute line %q", line)
-		}
-	}
-	body, _, ok := strings.Cut(after, "\n    }")
-	if !ok {
-		return errors.New("unclosed styles block")
-	}
-	var count int
-	for line := range strings.SplitSeq(body, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-		m := pygmentsEntryRe.FindStringSubmatch(line)
-		if m == nil {
-			return fmt.Errorf("invalid Pygments style entry %q", line)
-		}
-		tokens := strings.Fields(m[1])
-		if len(tokens) == 0 {
-			return fmt.Errorf("empty Pygments style value in %q", line)
-		}
-		for _, tok := range tokens {
-			if !pygmentsTokenRe.MatchString(tok) {
-				return fmt.Errorf("invalid Pygments style token %q in %q", tok, m[1])
-			}
-		}
-		count++
-	}
-	if count == 0 {
-		return errors.New("no style entries found")
-	}
-	return nil
-}
-
-func TestValidatePygmentsStyleRejectsBroken(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name string
-		src  string
-	}{
-		{
-			name: "missing trailing comma",
-			src:  "class FmindStyle(Style):\n    name = \"Fmind\"\n    background_color = \"#f1f3f4\"\n    styles = {\n        Text: \"#202124\"\n    }\n",
-		},
-		{
-			name: "empty value",
-			src:  "class FmindStyle(Style):\n    name = \"Fmind\"\n    background_color = \"#f1f3f4\"\n    styles = {\n        Keyword: \"\",\n    }\n",
-		},
-		{
-			name: "bad color attribute",
-			src:  "class FmindStyle(Style):\n    name = \"Fmind\"\n    background_color = \"#nothex\"\n    styles = {\n        Text: \"#202124\",\n    }\n",
-		},
-		{
-			name: "invalid key",
-			src:  "class FmindStyle(Style):\n    name = \"Fmind\"\n    background_color = \"#f1f3f4\"\n    styles = {\n        123 bad: \"#202124\",\n    }\n",
-		},
-	}
-	for _, tc := range cases {
-		if err := validatePygmentsStyle(tc.src); err == nil {
-			t.Errorf("%s: expected error, got nil", tc.name)
-		}
 	}
 }
 
@@ -305,11 +201,97 @@ func TestStructuredThemeFiles(t *testing.T) {
 					t.Errorf("%s plist parse error: %v", rel, err)
 				}
 			}
-		case ext == ".py":
-			if err := validatePygmentsStyle(text); err != nil {
-				t.Errorf("%s Pygments style error: %v", rel, err)
-			}
 		}
+	}
+}
+
+func TestTypstCompile(t *testing.T) {
+	t.Parallel()
+	typstBin, err := exec.LookPath("typst")
+	if err != nil {
+		t.Fatalf("typst not found on PATH (run `mise install`): %v", err)
+	}
+	root, err := FindRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := t.TempDir()
+	for _, pair := range [][2]string{
+		{"themes/typst/fmind.typ", "fmind.typ"},
+		{"themes/bat/fmind.tmTheme", "fmind.tmTheme"},
+	} {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(pair[0])))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(work, pair[1]), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	diagramSrc := `#import "fmind.typ": *
+#show: fmind-diagram.with(margin: 12pt, palette: (primary: colors.primary))
+#frame[
+  #section-label[Overview]
+  #stack(spacing: 8pt,
+    diagram-group("Platform",
+      grid(
+        columns: (auto, auto, auto),
+        align: horizon,
+        diagram-actor[User],
+        flow-arrow(step: 1, caption: "call"),
+        diagram-container[
+          #diagram-component[#tile("API", "HTTP/2")]
+          #chip[chip]
+        ],
+      ),
+    ),
+    grid(
+      columns: (auto, auto, auto, auto),
+      gutter: 8pt,
+      diagram-step[Step 1],
+      diagram-external[External],
+      diagram-terminal[End],
+      status-badge(role: "success")[OK],
+    ),
+    muted[Note] + [ ] + mono("cmd") + [ ] + step-badge(2),
+  )
+]
+`
+	if err := os.WriteFile(filepath.Join(work, "diagram.typ"), []byte(diagramSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err := runCommandEnv(t.Context(), toolEnv(), work, []string{typstBin, "compile", "--format", "svg", "diagram.typ", "diagram.svg"}, 30*time.Second)
+	if err != nil || res.ExitCode != 0 {
+		t.Fatalf("typst diagram compile failed: err=%v exit=%d stderr=%q", err, res.ExitCode, res.Stderr)
+	}
+	svgData, err := os.ReadFile(filepath.Join(work, "diagram.svg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tag, err := parseXMLRoot(svgData); err != nil || tag != "svg" {
+		t.Fatalf("compiled diagram.svg invalid XML: tag=%q err=%v", tag, err)
+	}
+
+	docSrc := `#import "fmind.typ": *
+#show: fmind-doc.with(code-theme: read("fmind.tmTheme", encoding: none))
+= Heading 1
+== Heading 2
+=== Heading 3
+Inline ` + "`code`" + ` and #link("https://fmind.dev")[link].
+#quote(attribution: [Fmind])[Keep interfaces simple.]
+#table(columns: 2, [Key], [Value], [Canvas], [#colors.canvas])
+` + "```python\ndef ok() -> bool:\n    return True\n```\n"
+	if err := os.WriteFile(filepath.Join(work, "doc.typ"), []byte(docSrc), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	res, err = runCommandEnv(t.Context(), toolEnv(), work, []string{typstBin, "compile", "doc.typ", "doc.pdf"}, 30*time.Second)
+	if err != nil || res.ExitCode != 0 {
+		t.Fatalf("typst doc compile failed: err=%v exit=%d stderr=%q", err, res.ExitCode, res.Stderr)
+	}
+	pdfData, err := os.ReadFile(filepath.Join(work, "doc.pdf"))
+	if err != nil || !bytes.HasPrefix(pdfData, []byte("%PDF-")) {
+		t.Fatalf("compiled doc.pdf invalid: err=%v len=%d", err, len(pdfData))
 	}
 }
 

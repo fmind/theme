@@ -6,16 +6,52 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
 )
 
 const (
-	cmdWaitDelay     = 2 * time.Second
-	maxDiagnosticLen = 200
+	cmdWaitDelay      = 2 * time.Second
+	maxDiagnosticLen  = 200
+	maxCmdOutputBytes = 16 << 20
+)
+
+var (
+	errOutputLimit = errors.New("command output exceeded 16 MiB limit")
+
+	baseToolEnvKeys = []string{
+		"FONTCONFIG_FILE",
+		"FONTCONFIG_PATH",
+		"HOME",
+		"LANG",
+		"LC_ALL",
+		"LC_CTYPE",
+		"PATH",
+		"TMPDIR",
+		"TZ",
+		"XDG_CACHE_HOME",
+		"XDG_CONFIG_HOME",
+		"XDG_DATA_HOME",
+		"XDG_RUNTIME_DIR",
+	}
+
+	miseExtraEnvKeys = []string{
+		"GH_TOKEN",
+		"GITHUB_TOKEN",
+		"HTTPS_PROXY",
+		"HTTP_PROXY",
+		"NO_PROXY",
+		"SSL_CERT_DIR",
+		"SSL_CERT_FILE",
+		"http_proxy",
+		"https_proxy",
+		"no_proxy",
+	}
 )
 
 type cmdResult struct {
@@ -25,6 +61,50 @@ type cmdResult struct {
 }
 
 type cmdRunner func(ctx context.Context, dir string, args []string, timeout time.Duration) (cmdResult, error)
+
+type limitedBuffer struct {
+	buf      bytes.Buffer
+	limit    int
+	overflow bool
+}
+
+func (w *limitedBuffer) Write(p []byte) (int, error) {
+	if w.buf.Len()+len(p) > w.limit {
+		w.overflow = true
+		return 0, errOutputLimit
+	}
+	return w.buf.Write(p)
+}
+
+func filterEnv(environ, allowKeys, allowPrefixes []string) []string {
+	out := make([]string, 0, len(allowKeys))
+	for _, entry := range environ {
+		key, _, ok := strings.Cut(entry, "=")
+		if !ok {
+			continue
+		}
+		if slices.Contains(allowKeys, key) {
+			out = append(out, entry)
+			continue
+		}
+		for _, prefix := range allowPrefixes {
+			if strings.HasPrefix(key, prefix) {
+				out = append(out, entry)
+				break
+			}
+		}
+	}
+	return out
+}
+
+func toolEnv() []string {
+	return filterEnv(os.Environ(), baseToolEnvKeys, nil)
+}
+
+func miseEnv() []string {
+	keys := slices.Concat(baseToolEnvKeys, miseExtraEnvKeys)
+	return filterEnv(os.Environ(), keys, []string{"MISE_"})
+}
 
 func execProcessGroup(
 	ctx context.Context,
@@ -66,16 +146,28 @@ func execProcessGroup(
 	return -1, err
 }
 
-func runCommand(ctx context.Context, dir string, args []string, timeout time.Duration) (cmdResult, error) {
-	var stdout, stderr bytes.Buffer
-	code, err := execProcessGroup(ctx, nil, dir, args, timeout, &stdout, &stderr)
+func runCommandEnv(ctx context.Context, env []string, dir string, args []string, timeout time.Duration) (cmdResult, error) {
+	return runCommandEnvWithLimit(ctx, env, dir, args, timeout, maxCmdOutputBytes)
+}
+
+func runCommandEnvWithLimit(ctx context.Context, env []string, dir string, args []string, timeout time.Duration, limit int) (cmdResult, error) {
+	stdout := &limitedBuffer{limit: limit}
+	stderr := &limitedBuffer{limit: limit}
+	code, err := execProcessGroup(ctx, env, dir, args, timeout, stdout, stderr)
+	if stdout.overflow || stderr.overflow {
+		return cmdResult{}, errOutputLimit
+	}
 	if err == nil {
-		return cmdResult{Stdout: stdout.String(), Stderr: stderr.String(), ExitCode: 0}, nil
+		return cmdResult{Stdout: stdout.buf.String(), Stderr: stderr.buf.String(), ExitCode: 0}, nil
 	}
 	if _, ok := errors.AsType[*exec.ExitError](err); ok {
-		return cmdResult{Stdout: stdout.String(), Stderr: stderr.String(), ExitCode: code}, nil
+		return cmdResult{Stdout: stdout.buf.String(), Stderr: stderr.buf.String(), ExitCode: code}, nil
 	}
 	return cmdResult{}, err
+}
+
+func runCommand(ctx context.Context, dir string, args []string, timeout time.Duration) (cmdResult, error) {
+	return runCommandEnv(ctx, nil, dir, args, timeout)
 }
 
 func diagnosticLine(raw string) string {

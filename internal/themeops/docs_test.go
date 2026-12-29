@@ -49,7 +49,7 @@ func gitFiles(t *testing.T, root string, pathspecs ...string) []string {
 			continue
 		}
 		seen[raw] = struct{}{}
-		if isRegularFile(filepath.Join(root, filepath.FromSlash(raw))) {
+		if info, lerr := os.Lstat(filepath.Join(root, filepath.FromSlash(raw))); lerr == nil && info.Mode().IsRegular() {
 			res = append(res, raw)
 		}
 	}
@@ -68,12 +68,12 @@ func loadDesignFrontmatter(t *testing.T, root string) designFrontmatter {
 	if err != nil {
 		t.Fatal(err)
 	}
-	parts := strings.SplitN(string(raw), "---\n", 3)
-	if len(parts) < 3 {
-		t.Fatal("DESIGN.md missing YAML frontmatter")
+	front, _, err := splitDesignFrontmatter(raw)
+	if err != nil {
+		t.Fatalf("DESIGN.md: %v", err)
 	}
 	var fm designFrontmatter
-	if err := yaml.Unmarshal([]byte(parts[1]), &fm); err != nil {
+	if err := yaml.Unmarshal([]byte(front), &fm); err != nil {
 		t.Fatalf("parse DESIGN.md frontmatter: %v", err)
 	}
 	return fm
@@ -460,7 +460,7 @@ func TestBannerAndPaletteSVGs(t *testing.T) {
 		t.Fatal(err)
 	}
 	colors := loadCanonicalColors(t, root)
-	_ = validateSVGXMLAndPalette(t, filepath.Join(root, "docs/assets/banner.svg"), colors)
+	_ = validateSVGXMLAndPalette(t, filepath.Join(root, "screenshots/banner.svg"), colors)
 	paletteSVG := validateSVGXMLAndPalette(t, filepath.Join(root, "screenshots/palette.svg"), colors)
 	for color := range colors {
 		if !strings.Contains(paletteSVG, color) {

@@ -97,6 +97,7 @@ func renderBatTheme(p paletteSpec, rules []tmRule) []byte {
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
 	b.WriteString("<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n")
+	b.WriteString(generatedXMLHeader)
 	b.WriteString("<plist version=\"1.0\">\n<dict>\n")
 	b.WriteString("\t<key>name</key>\n\t<string>fmind</string>\n")
 	b.WriteString("\t<key>author</key>\n\t<string>Fmind</string>\n")

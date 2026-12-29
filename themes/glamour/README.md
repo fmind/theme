@@ -2,7 +2,7 @@
 
 Files: [fmind.json](fmind.json).
 
-Format: [Glamour styles](https://github.com/charmbracelet/glamour/tree/master/styles) · [`GLAMOUR_STYLE` in GitHub CLI](https://cli.github.com/manual/gh_help_environment)
+Format: [Glamour styles](https://github.com/charmbracelet/glamour/tree/main/styles) · [`GLAMOUR_STYLE` in GitHub CLI](https://cli.github.com/manual/gh_help_environment)
 
 ## Installation
 

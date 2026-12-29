@@ -17,6 +17,8 @@ scan:
     - license
     - misconfig
     - vuln
+  file-patterns:
+    - 'gomod:tools/.*\.mod$'
   skip-dirs:
     - "**/.cache"
     - "**/dist"

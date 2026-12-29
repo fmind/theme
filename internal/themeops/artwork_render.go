@@ -379,8 +379,25 @@ func quantizeToPaletted256(src *image.RGBA) *image.Paletted {
 	return dst
 }
 
-func embeddedLogo(logoPath string) (string, error) {
-	src, err := readPNG(logoPath)
+func loadArtworkFont(repoRoot *os.Root) (*font.Face, *harfbuzz.Font, error) {
+	const rel = "artworks/GoogleSans-Bold.ttf"
+	fontBytes, err := readRegularFileInRoot(repoRoot, rel)
+	if err != nil {
+		return nil, nil, err
+	}
+	face, err := font.ParseTTF(bytes.NewReader(fontBytes))
+	if err != nil {
+		return nil, nil, fmt.Errorf("parse %s: %w", rel, err)
+	}
+	return face, harfbuzz.NewFont(face), nil
+}
+
+func embeddedLogoInRoot(repoRoot *os.Root, rel string) (string, error) {
+	raw, err := readRegularFileInRoot(repoRoot, rel)
+	if err != nil {
+		return "", err
+	}
+	src, err := png.Decode(bytes.NewReader(raw))
 	if err != nil {
 		return "", err
 	}
@@ -413,7 +430,7 @@ func renderSVGToPNG(ctx context.Context, resvgBin, svgPath, pngPath string, bg c
 	rawPath := pngPath + ".raw.png"
 	defer func() { _ = os.Remove(rawPath) }()
 	args := []string{resvgBin, "--background", fmt.Sprintf("#%02x%02x%02x", bg.R, bg.G, bg.B), svgPath, rawPath}
-	res, err := runCommand(ctx, filepath.Dir(svgPath), args, resvgTimeout)
+	res, err := runCommandEnv(ctx, toolEnv(), filepath.Dir(svgPath), args, resvgTimeout)
 	if err != nil {
 		return err
 	}

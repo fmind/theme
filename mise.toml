@@ -5,6 +5,7 @@
 min_version = "2026.12.12"
 
 [settings]
+disable_backends = ["asdf"]
 lockfile = true
 lockfile_platforms = ["linux-arm64", "linux-x64", "macos-arm64"]
 locked_require_checksum = true
@@ -29,7 +30,7 @@ GOTOOLCHAIN = "local"
 TRIVY_NO_PROGRESS = "true"
 
 [tools]
-arbitre = "3.1.0"
+arbitre = "3.2.0"
 betterleaks = "2.0.3"
 dprint = "0.67.2"
 go = "1.27.5"
@@ -39,25 +40,20 @@ lefthook = "2.3.3"
 lychee = "0.24.2"
 # Used implicitly by arbitre to lint GitHub Actions workflow run scripts.
 shellcheck = "0.12.0"
-# Scans go.mod licenses, misconfigurations, and vulnerabilities in secure and security.yml.
+# Scans go.mod and tools/*.mod licenses, misconfigurations, and vulnerabilities in secure and security.yml.
 trivy = "0.77.0"
-
-[tools."github:linebender/resvg"]
-version = "0.51.0"
-
-[tools."github:linebender/resvg".platforms]
-linux-arm64 = { asset_pattern = "resvg-linux-aarch64.tar.gz" }
-linux-x64 = { asset_pattern = "resvg-linux-x86_64.tar.gz" }
-macos-arm64 = { asset_pattern = "resvg-macos-aarch64.zip" }
+typst = "0.15.1"
 
 [tasks.all]
-description = "Run offline checks, tests, and build"
-run = [{ task = "check" }, { task = "test" }, { task = "build" }]
+description = "Run check and test in parallel, then build"
+depends = ["check", "test"]
+run = [{ task = "build" }]
 
 [tasks.artwork]
 description = "Regenerate branding SVGs, PNGs, previews, and manifest from bundled assets"
+dir = "{{config_root}}/artworks"
 depends = ["build:ops"]
-run = "{{vars.theme_ops}} artwork"
+run = "mise exec -- {{config_root}}/{{vars.theme_ops}} artwork"
 
 [tasks.build]
 description = "Compile all Go packages"
@@ -70,6 +66,10 @@ hide = true
 sources = ["cmd/theme-ops/**/*.go", "internal/**/*.go", "go.mod", "go.sum"]
 outputs = [".cache/theme-ops"]
 run = "mkdir -p .cache && go build -o {{vars.theme_ops}} ./cmd/theme-ops"
+
+[tasks.caps]
+description = "Audit Go dependency capabilities with Google Capslock (requires network on first run)"
+run = "go tool -modfile=tools/capslock.mod capslock -packages=./..."
 
 [tasks.check]
 description = "Run all offline static checks"
@@ -88,6 +88,7 @@ run = [
   "lychee --offline --include-fragments --no-progress --exclude-path screenshots/samples --extensions md .",
   "mise tasks validate",
   "mise lock --check",
+  "mise -C artworks lock --check",
   "mise -C screenshots lock --check",
   "lefthook validate",
   "arbitre --strict-exit",
@@ -107,7 +108,7 @@ run = [
 ]
 
 [tasks.generate]
-description = "Regenerate terminal, TextMate, Mermaid-in-Zensical, and SVG outputs from canonical sources"
+description = "Regenerate CSS, Tailwind, terminal, CLI, TextMate, Mermaid-in-Zensical, and SVG outputs from DESIGN.md"
 depends = ["build:ops"]
 run = "{{vars.theme_ops}} generate --write"
 
@@ -121,13 +122,10 @@ dir = "{{config_root}}/screenshots"
 depends = ["build:ops"]
 run = "mise exec -- {{config_root}}/{{vars.theme_ops}} screenshots"
 
-[tasks.caps]
-description = "Audit Go dependency capabilities with Google Capslock (requires network on first run)"
-run = "go tool -modfile=tools/capslock.mod capslock -packages=./..."
-
 [tasks.secure]
 description = "Audit Go, mise locks, workflows, and external links online (weekly in security.yml)"
 depends = ["build:ops"]
+output = "summary"
 run = [
   { task = "vuln" },
   { task = "caps" },
@@ -146,11 +144,6 @@ run = "lychee --include-fragments --no-progress --exclude-path screenshots/sampl
 description = "Run the offline test suite with the race detector"
 env.TZ = "UTC"
 run = "gotestsum --format pkgname --format-hide-empty-pkg -- -race -count=1 -shuffle=on ./..."
-
-[tasks.tokens]
-description = "Regenerate the CSS and Tailwind token files from DESIGN.md"
-depends = ["build:ops"]
-run = "{{vars.theme_ops}} design --write"
 
 [tasks.upgrade]
 description = "Upgrade Go deps, Go tools, mise pins, GitHub Actions SHAs, and dprint plugins"

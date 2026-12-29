@@ -26,15 +26,20 @@ func TestGenerateMatchesCheckedInFiles(t *testing.T) {
 		t.Fatalf("RunGenerate check failed: %v\nstderr:\n%s", err, errBuf.String())
 	}
 
-	p, err := loadPaletteSpec(root)
+	repoRoot, err := os.OpenRoot(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := buildGeneratedFiles(root, p)
+	defer func() { _ = repoRoot.Close() }()
+	p, err := loadPaletteSpec(repoRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := buildGeneratedFiles(root, p)
+	first, err := buildGeneratedFiles(repoRoot, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := buildGeneratedFiles(repoRoot, p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +72,6 @@ func TestGenerateDetectsAndFixesDrift(t *testing.T) {
 	}
 	for _, rel := range []string{
 		"DESIGN.md",
-		"checks/palette.yaml",
 		"artworks/GoogleSans-Bold.ttf",
 		"themes/mermaid/fmind.css",
 		"themes/zensical/fmind.css",
@@ -77,6 +81,32 @@ func TestGenerateDetectsAndFixesDrift(t *testing.T) {
 	var out, errBuf bytes.Buffer
 	if err := RunGenerate(t.Context(), tmpRoot, true, &out, &errBuf); err != nil {
 		t.Fatalf("initial RunGenerate --write failed: %v", err)
+	}
+	cssRaw, err := os.ReadFile(filepath.Join(tmpRoot, "themes/css/fmind.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	twRaw, err := os.ReadFile(filepath.Join(tmpRoot, "themes/tailwind/fmind.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(cssRaw), "--fmind-color-separator: #9aa0a6;") || !strings.Contains(string(cssRaw), "--fmind-text-headline-lg: 36px;") {
+		t.Fatalf("CSS output missing expected tokens:\n%s", string(cssRaw))
+	}
+	if !strings.Contains(string(twRaw), "--color-separator: #9aa0a6;") || !strings.Contains(string(twRaw), "--spacing: 4px;") || strings.Contains(string(twRaw), "--spacing-xl:") || !strings.Contains(string(twRaw), "--container-reading-width: 768px;") || !strings.Contains(string(twRaw), "--text-headline-lg--line-height: 1.2;") {
+		t.Fatalf("Tailwind output missing expected v4 tokens:\n%s", string(twRaw))
+	}
+	for _, rel := range []string{
+		"themes/daisyui/fmind.css",
+		"themes/fzf/fmind.conf",
+		"themes/ripgrep/fmind.ripgreprc",
+		"themes/starship/fmind.toml",
+		"themes/tmux/fmind.conf",
+		"screenshots/banner.svg",
+	} {
+		if !isRegularFile(filepath.Join(tmpRoot, filepath.FromSlash(rel))) {
+			t.Errorf("expected generated output %s", rel)
+		}
 	}
 	target := filepath.Join(tmpRoot, "themes/ghostty/fmind")
 	if err := atomicWriteFile(target, []byte("background = #000000\n")); err != nil {
@@ -105,7 +135,12 @@ func TestChartSeriesOrderConsistent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := loadPaletteSpec(root)
+	repoRoot, err := os.OpenRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = repoRoot.Close() }()
+	p, err := loadPaletteSpec(repoRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,13 +289,89 @@ func TestChartSeriesOrderConsistent(t *testing.T) {
 	}
 }
 
+func TestGenerateRejectsSymlinkEscape(t *testing.T) {
+	t.Parallel()
+	srcRoot, err := FindRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpRoot := t.TempDir()
+	outside := t.TempDir()
+	secretPath := filepath.Join(outside, "secret.txt")
+	if err := os.WriteFile(secretPath, []byte("TOP_SECRET_MARKER\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{
+		"DESIGN.md",
+		"artworks/GoogleSans-Bold.ttf",
+		"themes/mermaid/fmind.css",
+		"themes/zensical/fmind.css",
+	} {
+		data, err := os.ReadFile(filepath.Join(srcRoot, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := atomicWriteFile(filepath.Join(tmpRoot, filepath.FromSlash(rel)), data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out, errBuf bytes.Buffer
+	if err := RunGenerate(t.Context(), tmpRoot, true, &out, &errBuf); err != nil {
+		t.Fatalf("seed RunGenerate --write failed: %v", err)
+	}
+
+	// File symlink escaping root must fail closed in check mode without leaking target contents, and fail in write mode.
+	ghosttyPath := filepath.Join(tmpRoot, "themes/ghostty/fmind")
+	if err := os.Remove(ghosttyPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secretPath, ghosttyPath); err != nil {
+		t.Fatal(err)
+	}
+	errBuf.Reset()
+	if err := RunGenerate(t.Context(), tmpRoot, false, &out, &errBuf); err == nil {
+		t.Fatal("expected check mode to reject file symlink")
+	}
+	if strings.Contains(errBuf.String(), "TOP_SECRET_MARKER") {
+		t.Fatalf("check mode leaked symlink target contents in stderr: %q", errBuf.String())
+	}
+	if err := RunGenerate(t.Context(), tmpRoot, true, &out, &errBuf); err == nil {
+		t.Fatal("expected write mode to reject file symlink")
+	}
+	gotSecret, _ := os.ReadFile(secretPath)
+	if string(gotSecret) != "TOP_SECRET_MARKER\n" {
+		t.Fatalf("write mode mutated outside symlink target: %q", string(gotSecret))
+	}
+
+	// Directory symlink escaping root must fail closed in write mode.
+	ghosttyDir := filepath.Join(tmpRoot, "themes/ghostty")
+	if err := os.RemoveAll(ghosttyDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, ghosttyDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := RunGenerate(t.Context(), tmpRoot, true, &out, &errBuf); err == nil {
+		t.Fatal("expected write mode to reject directory symlink escaping root")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "fmind")); err == nil {
+		t.Fatal("write mode created file outside repo root via directory symlink")
+	}
+}
+
 func TestParseMermaidBlocksEdgeCases(t *testing.T) {
 	t.Parallel()
-	css := `, , { stroke: #ffffff; }
-` + mermaidDarkPrefix + `.mermaid-a, ` + mermaidDarkPrefix + `.mermaid-b { stroke: #202124; }
+	css := `:is(
+  [data-theme="dark"],
+  [data-md-color-scheme="slate"],
+  .dark
+) .mermaid-a, ` + mermaidDarkPrefix + `.mermaid-b { stroke: #202124; }
 .mermaid-a { stroke: #ffffff; stroke-width: 2px; }
 .mermaid-a, .mermaid-c { stroke: #174ea6; }`
-	light, dark := parseMermaidBlocks(css)
+	light, dark, err := parseMermaidBlocks(css)
+	if err != nil {
+		t.Fatalf("parseMermaidBlocks valid CSS failed: %v", err)
+	}
 
 	// Light rules must never contain unstripped dark-prefix selectors.
 	for _, rule := range light {
@@ -288,5 +399,23 @@ func TestParseMermaidBlocksEdgeCases(t *testing.T) {
 	wantA := []cssDecl{{prop: "stroke", val: "#202124"}, {prop: "stroke-width", val: "2px"}}
 	if !slices.Equal(wantA, aDecls) {
 		t.Errorf(".mermaid-a dark decls = %+v, want %+v", aDecls, wantA)
+	}
+
+	// Malformed or unrecognized CSS fails closed.
+	for _, tc := range []struct {
+		name string
+		src  string
+	}{
+		{name: "empty", src: "/* comment only */"},
+		{name: "unclosed brace", src: ".mermaid-a { stroke: #ffffff;"},
+		{name: "nested brace", src: ".mermaid-a { .mermaid-b { stroke: #ffffff; } }"},
+		{name: "stray closing brace", src: ".mermaid-a { stroke: #ffffff; } }"},
+		{name: "unrecognized dark prefix", src: `:is(.dark) .mermaid-a { stroke: #202124; }`},
+		{name: "non-mermaid selector", src: `.card { stroke: #ffffff; }`},
+		{name: "empty selector list", src: `, , { stroke: #ffffff; }`},
+	} {
+		if _, _, err := parseMermaidBlocks(tc.src); err == nil {
+			t.Errorf("%s: expected error, got nil", tc.name)
+		}
 	}
 }

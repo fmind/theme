@@ -30,4 +30,4 @@ code {
 
 The file defines the [DESIGN.md](../../DESIGN.md) colors (`--fmind-color-*`), typography (`--fmind-font-*`, `--fmind-text-*`, `--fmind-leading-*`, `--fmind-tracking-*`, `--fmind-font-weight-*`), spacing (`--fmind-spacing-*`), and radii (`--fmind-rounded-*`) on `:root`. Font files are not included: load [Google Sans](https://github.com/googlefonts/googlesans) and [Google Sans Code](https://github.com/googlefonts/googlesans-code) yourself.
 
-`fmind.css` is generated from DESIGN.md by the Go `theme-ops` compiler; edit the tokens there and run `mise run tokens`.
+`fmind.css` is generated from `DESIGN.md` by `mise run generate`. Edit tokens in `DESIGN.md` instead of patching this file directly.

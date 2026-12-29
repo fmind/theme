@@ -1,0 +1,18 @@
+# :schema https://mise.jdx.dev/schema/mise.json
+# Docs: https://mise.jdx.dev/configuration.html
+# Artwork rasterization dependency (not needed by `mise run all` or CI).
+# Inherits lockfile and signature verification settings from the root mise.toml.
+
+[settings]
+lockfile_platforms = ["linux-arm64", "linux-x64", "macos-arm64"]
+
+[tool_config]
+locked = true
+
+[tools."github:linebender/resvg"]
+version = "0.51.0"
+
+[tools."github:linebender/resvg".platforms]
+linux-arm64 = { asset_pattern = "resvg-linux-aarch64.tar.gz" }
+linux-x64 = { asset_pattern = "resvg-linux-x86_64.tar.gz" }
+macos-arm64 = { asset_pattern = "resvg-macos-aarch64.zip" }

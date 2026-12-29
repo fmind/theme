@@ -1,3 +1,4 @@
+# Generated from DESIGN.md by theme-ops generate; do not edit directly.
 # https://alacritty.org/config-alacritty.html#colors
 [colors.primary]
 background = "#ffffff"

@@ -23,8 +23,8 @@ Add, fix, rename, or remove native ports under `themes/<app>/` while keeping pal
 
 ### 3. Map roles, not colors
 
-- Take syntax and ANSI text roles from `checks/palette.yaml` and surfaces, components, and chart series order from `DESIGN.md`.
-- Reference `themes/nvim/colors/fmind.lua` for syntax, `themes/ghostty/fmind` for 16 ANSI slots, and `themes/pygments/fmind.py` for token highlighters.
+- Take palette tokens, surfaces, components, and chart series order from `DESIGN.md`, and the 16 ANSI slot token mappings from `internal/themeops/generate.go`.
+- Reference `themes/nvim/colors/fmind.lua` for syntax and `themes/ghostty/fmind` for 16 ANSI slots.
 - Dark shades carry text, bright shades `#4285F4`, `#EA4335`, `#FBBC04`, `#34A853`, and `#E37400` stay fills or markers, and `#9AA0A6` never carries text.
 - Keep text upright, use bold for keywords, tags, headings, and named constants like `True` and `None`, and keep numbers regular.
 - Delegate to the terminal palette when a tool accepts only ANSI names, as in `themes/duckdb/`.
@@ -50,12 +50,12 @@ env -i HOME=<scratch> "$BIN"
 ### 6. Refresh derived files and gate
 
 - On Linux, refresh terminal screenshots after editing `bat`, `fish`, `nvim`, `vhs`, or `zellij`.
-- Run `mise run tokens` after editing `DESIGN.md` tokens.
+- Run `mise run generate` after editing `DESIGN.md` or `themes/mermaid/fmind.css` (generated ports carry a header comment and must not be hand-edited).
 - Finish with formatting and the offline repository gate.
 
 ```bash
 mise -C screenshots install && mise run screenshots
-mise run tokens
+mise run generate
 mise run format && mise run all
 ```
 

@@ -2,6 +2,7 @@ package themeops
 
 import (
 	"encoding/base64"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"strconv"
@@ -37,6 +38,7 @@ func buildTerminalFiles(p paletteSpec) ([]generatedFile, error) {
 
 func renderGhostty(p paletteSpec) []byte {
 	var b strings.Builder
+	b.WriteString(generatedHashHeader)
 	fmt.Fprintf(&b, "# https://ghostty.org/docs/config/reference\n")
 	fmt.Fprintf(&b, "background = %s\n", p.c("canvas"))
 	fmt.Fprintf(&b, "foreground = %s\n", p.c("foreground"))
@@ -60,6 +62,7 @@ func renderGhostty(p paletteSpec) []byte {
 func renderAlacritty(p paletteSpec) []byte {
 	var b strings.Builder
 	slotNames := [8]string{"black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"}
+	b.WriteString(generatedHashHeader)
 	fmt.Fprintf(&b, "# https://alacritty.org/config-alacritty.html#colors\n")
 	fmt.Fprintf(&b, "[colors.primary]\nbackground = %q\nforeground = %q\ndim_foreground = %q\nbright_foreground = %q\n\n",
 		p.c("canvas"), p.c("foreground"), p.c("muted"), p.c("foreground"))
@@ -92,6 +95,7 @@ func renderAlacritty(p paletteSpec) []byte {
 
 func renderKitty(p paletteSpec) []byte {
 	var b strings.Builder
+	b.WriteString(generatedHashHeader)
 	fmt.Fprintf(&b, "# https://sw.kovidgoyal.net/kitty/conf/#color-scheme\n")
 	fmt.Fprintf(&b, "background %s\n", p.c("canvas"))
 	fmt.Fprintf(&b, "foreground %s\n", p.c("foreground"))
@@ -100,7 +104,7 @@ func renderKitty(p paletteSpec) []byte {
 	fmt.Fprintf(&b, "selection_foreground %s\n", p.c("foreground"))
 	fmt.Fprintf(&b, "selection_background %s\n", p.c("selection"))
 	fmt.Fprintf(&b, "active_border_color %s\n", p.c("primary"))
-	fmt.Fprintf(&b, "inactive_border_color %s\n", p.c("border"))
+	fmt.Fprintf(&b, "inactive_border_color %s\n", p.c("separator"))
 	fmt.Fprintf(&b, "bell_border_color %s\n", p.c("warning-accent"))
 	fmt.Fprintf(&b, "active_tab_foreground %s\n", p.c("foreground"))
 	fmt.Fprintf(&b, "active_tab_background %s\n", p.c("highlight"))
@@ -122,6 +126,7 @@ func renderKitty(p paletteSpec) []byte {
 func renderWarp(p paletteSpec) []byte {
 	slotNames := [8]string{"black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"}
 	var b strings.Builder
+	b.WriteString(generatedHashHeader)
 	fmt.Fprintf(&b, "# https://docs.warp.dev/terminal/appearance/custom-themes\n")
 	fmt.Fprintf(&b, "name: Fmind\naccent: '%s'\ncursor: '%s'\nbackground: '%s'\nforeground: '%s'\ndetails: lighter\n",
 		p.c("primary"), p.c("focus"), p.c("canvas"), p.c("foreground"))
@@ -148,17 +153,18 @@ func renderWezterm(p paletteSpec) []byte {
 	copy(normal[:], p.ansi[:8])
 	copy(bright[:], p.ansi[8:])
 	var b strings.Builder
+	b.WriteString(generatedHashHeader)
 	fmt.Fprintf(&b, "# https://wezterm.org/config/appearance.html#defining-your-own-color-schemes\n")
 	fmt.Fprintf(&b, "[metadata]\nname = \"fmind\"\nauthor = \"Fmind\"\n\n")
 	fmt.Fprintf(&b, "[colors]\nforeground = %q\nbackground = %q\ncursor_bg = %q\ncursor_fg = %q\ncursor_border = %q\nselection_fg = %q\nselection_bg = %q\nscrollbar_thumb = %q\nsplit = %q\n",
 		p.c("foreground"), p.c("canvas"), p.c("focus"), p.c("foreground"), p.c("focus"),
-		p.c("foreground"), p.c("selection"), p.c("muted"), p.c("border"))
+		p.c("foreground"), p.c("selection"), p.c("muted"), p.c("separator"))
 	fmt.Fprintf(&b, "ansi = %s\nbrights = %s\n", quoteList(normal), quoteList(bright))
 	fmt.Fprintf(&b, "copy_mode_active_highlight_bg = { Color = %q }\ncopy_mode_active_highlight_fg = { Color = %q }\n", p.c("highlight"), p.c("foreground"))
 	fmt.Fprintf(&b, "copy_mode_inactive_highlight_bg = { Color = %q }\ncopy_mode_inactive_highlight_fg = { Color = %q }\n", p.c("warning-surface"), p.c("foreground"))
 	fmt.Fprintf(&b, "quick_select_label_bg = { Color = %q }\nquick_select_label_fg = { Color = %q }\n", p.c("highlight"), p.c("foreground"))
 	fmt.Fprintf(&b, "quick_select_match_bg = { Color = %q }\nquick_select_match_fg = { Color = %q }\n\n", p.c("warning-surface"), p.c("foreground"))
-	fmt.Fprintf(&b, "[colors.tab_bar]\nbackground = %q\ninactive_tab_edge = %q\n\n", p.c("panel"), p.c("border"))
+	fmt.Fprintf(&b, "[colors.tab_bar]\nbackground = %q\ninactive_tab_edge = %q\n\n", p.c("panel"), p.c("separator"))
 	fmt.Fprintf(&b, "[colors.tab_bar.active_tab]\nfg_color = %q\nbg_color = %q\nintensity = \"Bold\"\nitalic = false\n\n", p.c("foreground"), p.c("highlight"))
 	fmt.Fprintf(&b, "[colors.tab_bar.inactive_tab]\nfg_color = %q\nbg_color = %q\nitalic = false\n\n", p.c("muted"), p.c("panel"))
 	fmt.Fprintf(&b, "[colors.tab_bar.inactive_tab_hover]\nfg_color = %q\nbg_color = %q\nitalic = false\n\n", p.c("foreground"), p.c("selection"))
@@ -217,14 +223,11 @@ func renderVHS(p paletteSpec) ([]byte, error) {
 		BrightCyan:    p.ansi[14],
 		BrightWhite:   p.ansi[15],
 	}
-	raw, err := json.Marshal(spec)
+	raw, err := json.Marshal(spec, jsontext.SpaceAfterColon(true), jsontext.SpaceAfterComma(true))
 	if err != nil {
 		return nil, err
 	}
-	// Match VHS tape readable spacing after colons and commas.
-	spaced := strings.ReplaceAll(string(raw), `":"`, `": "`)
-	spaced = strings.ReplaceAll(spaced, `","`, `", "`)
-	return fmt.Appendf(nil, "# https://github.com/charmbracelet/vhs\n# Load with: Source fmind.tape\nSet Theme %s\n", spaced), nil
+	return fmt.Appendf(nil, "%s# https://github.com/charmbracelet/vhs\n# Load with: Source fmind.tape\nSet Theme %s\n", generatedHashHeader, raw), nil
 }
 
 func fmtPlistFloat(v float64) string {
@@ -260,6 +263,7 @@ func renderIterm2(p paletteSpec) ([]byte, error) {
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
 	b.WriteString("<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n")
+	b.WriteString(generatedXMLHeader)
 	b.WriteString("<!-- https://iterm2.com/documentation-preferences-profiles-colors.html -->\n")
 	b.WriteString("<plist version=\"1.0\">\n<dict>\n")
 	for _, e := range entries {
@@ -358,6 +362,7 @@ func renderTerminalApp(p paletteSpec) ([]byte, error) {
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
 	b.WriteString("<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n")
+	b.WriteString(generatedXMLHeader)
 	b.WriteString("<!-- https://support.apple.com/guide/terminal/import-and-export-terminal-profiles-trml4299c696/mac -->\n")
 	b.WriteString("<plist version=\"1.0\">\n<dict>\n")
 	b.WriteString("\t<key>name</key>\n\t<string>Fmind</string>\n")

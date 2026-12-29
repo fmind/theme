@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="480" viewBox="0 0 960 480" role="img" aria-labelledby="title desc">
 <title id="title">Fmind palette: colors and their roles</title>
-<desc id="desc">Background (custom): #FFFFFF; Off-white (custom): #F8F9FA; Panels: #F1F3F4; Hairline gray (custom): #DADCE0; Decorative borders: #9AA0A6; Muted (custom): #595D62; Body / punctuation: #202124; Keywords / calls: #174EA6; Blue fill / cursor: #4285F4; Pale blue (custom): #E8F0FE; Selection: #D2E3FC; Errors / deletions: #A50E0E; Cut marker: #EA4335; Deleted background: #FAD2CF; Literals (custom): #934900; Warning accent: #E37400; Active / current match: #FBBC04; Change / search: #FEEFC3; Strings / success: #0D652D; Green fill: #34A853; Added background: #CEEAD6; Types (custom): #681DA8; Information (custom): #00636D</desc>
+<desc id="desc">Background (custom): #FFFFFF; Off-white (custom): #F8F9FA; Panels: #F1F3F4; Hairline gray (custom): #DADCE0; Decorative separators: #9AA0A6; Muted (custom): #595D62; Body / punctuation: #202124; Keywords / calls: #174EA6; Blue fill / cursor: #4285F4; Pale blue (custom): #E8F0FE; Selection: #D2E3FC; Errors / deletions: #A50E0E; Cut marker: #EA4335; Deleted background: #FAD2CF; Literals (custom): #934900; Warning accent: #E37400; Active / current match: #FBBC04; Change / search: #FEEFC3; Strings / success: #0D652D; Green fill: #34A853; Added background: #CEEAD6; Types (custom): #681DA8; Information (custom): #00636D</desc>
 <rect width="960" height="480" fill="#ffffff"/>
 <rect x="12" y="16" width="40" height="48" fill="#FFFFFF" stroke="#9AA0A6"/>
 <text x="64" y="33" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Background (custom)</text>
@@ -15,7 +15,7 @@
 <text x="784" y="33" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Hairline gray (custom)</text>
 <text x="784" y="55" fill="#202124" font-family="Google Sans Code, monospace" font-size="14">#DADCE0</text>
 <rect x="12" y="96" width="40" height="48" fill="#9AA0A6" stroke="#9AA0A6"/>
-<text x="64" y="113" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Decorative borders</text>
+<text x="64" y="113" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Decorative separators</text>
 <text x="64" y="135" fill="#202124" font-family="Google Sans Code, monospace" font-size="14">#9AA0A6</text>
 <rect x="252" y="96" width="40" height="48" fill="#595D62" stroke="#9AA0A6"/>
 <text x="304" y="113" fill="#202124" font-family="Google Sans, sans-serif" font-size="15">Muted (custom)</text>

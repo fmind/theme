@@ -1,27 +1,27 @@
 package themeops
 
 import (
+	"bytes"
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
 	"math"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/google/go-cmp/cmp"
 	"go.yaml.in/yaml/v4"
+	"go.yaml.in/yaml/v4/plugin/aliasdata"
+	"go.yaml.in/yaml/v4/plugin/loaderlimits"
 )
 
-type designOutput struct {
-	relOut string
-	render func(*designSpec) string
-}
+const (
+	yamlMaxDepth       = 64
+	generatedCSSHeader = "/* Generated from DESIGN.md by theme-ops generate; do not edit directly. */\n"
+)
 
 type designFinding struct {
 	Severity string
@@ -71,11 +71,6 @@ var (
 	cssLineHeightRe = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)?$`)
 	cssTrackingRe   = regexp.MustCompile(`^-?[0-9]+(?:\.[0-9]+)?(?:em|rem|px)$`)
 
-	defaultDesignOutputs = []designOutput{
-		{relOut: "themes/css/fmind.css", render: renderCSSVars},
-		{relOut: "themes/tailwind/fmind.css", render: renderTailwindCSS},
-	}
-
 	requiredDesignSections = []string{
 		"Overview",
 		"Colors",
@@ -88,117 +83,38 @@ var (
 	}
 )
 
-// RunDesign lints DESIGN.md and verifies or regenerates CSS and Tailwind token files.
-func RunDesign(_ context.Context, root string, write bool, stderr io.Writer) error {
-	return runDesignWith(root, write, defaultDesignOutputs, stderr)
-}
-
-func runDesignWith(root string, write bool, outputs []designOutput, stderr io.Writer) error {
+// RunDesign lints DESIGN.md frontmatter, tokens, contrast, and required sections.
+func RunDesign(_ context.Context, root string, stderr io.Writer) error {
 	repoRoot, err := os.OpenRoot(root)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = repoRoot.Close() }()
-	raw, err := repoRoot.ReadFile("DESIGN.md")
+	_, findings, err := loadAndLintDesign(repoRoot)
 	if err != nil {
 		return err
+	}
+	for _, f := range findings {
+		if stderr != nil {
+			_, _ = fmt.Fprintf(stderr, "DESIGN.md %s [%s]: %s\n", f.Severity, f.Rule, f.Message)
+		}
+	}
+	if len(findings) > 0 {
+		return errors.New("DESIGN.md lint findings")
+	}
+	return nil
+}
+
+func loadAndLintDesign(repoRoot *os.Root) (*designSpec, []designFinding, error) {
+	raw, err := readRegularFileInRoot(repoRoot, "DESIGN.md")
+	if err != nil {
+		return nil, nil, err
 	}
 	doc, body, err := parseDesignMD(raw)
 	if err != nil {
-		return fmt.Errorf("DESIGN.md: %w", err)
+		return nil, nil, fmt.Errorf("DESIGN.md: %w", err)
 	}
-	findings := lintDesignSpec(doc, body)
-	for _, f := range findings {
-		_, _ = fmt.Fprintf(stderr, "DESIGN.md %s [%s]: %s\n", f.Severity, f.Rule, f.Message)
-	}
-	if write {
-		if len(findings) > 0 {
-			return errors.New("DESIGN.md lint findings; refusing to regenerate tokens")
-		}
-		return writeDesignOutputs(repoRoot, doc, outputs)
-	}
-	stale, err := checkDesignOutputs(repoRoot, doc, outputs, stderr)
-	if err != nil {
-		return err
-	}
-	if len(findings) > 0 || stale {
-		return errors.New("DESIGN.md lint findings or stale generated tokens")
-	}
-	return nil
-}
-
-func writeDesignOutputs(repoRoot *os.Root, doc *designSpec, outputs []designOutput) error {
-	rendered := make([]string, len(outputs))
-	for i, out := range outputs {
-		rendered[i] = out.render(doc)
-	}
-	for i, out := range outputs {
-		if err := atomicWriteInRoot(repoRoot, filepath.FromSlash(out.relOut), []byte(rendered[i])); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func atomicWriteInRoot(repoRoot *os.Root, rel string, data []byte) error {
-	mode := os.FileMode(0o644)
-	if info, err := repoRoot.Stat(rel); err == nil {
-		mode = info.Mode().Perm()
-	}
-	dir := filepath.Dir(rel)
-	if err := repoRoot.MkdirAll(dir, 0o750); err != nil {
-		return err
-	}
-	tmpRel := filepath.Join(dir, "."+filepath.Base(rel)+"."+rand.Text()+".tmp")
-	f, err := repoRoot.OpenFile(tmpRel, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
-	if err != nil {
-		return err
-	}
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = repoRoot.Remove(tmpRel)
-		}
-	}()
-	if _, err := f.Write(data); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Chmod(mode); err != nil {
-		_ = f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if err := repoRoot.Rename(tmpRel, rel); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
-}
-
-func checkDesignOutputs(repoRoot *os.Root, doc *designSpec, outputs []designOutput, stderr io.Writer) (bool, error) {
-	stale := false
-	for _, out := range outputs {
-		expected := out.render(doc)
-		actualBytes, err := repoRoot.ReadFile(filepath.FromSlash(out.relOut))
-		if err != nil {
-			return false, err
-		}
-		actual := string(actualBytes)
-		if actual != expected {
-			stale = true
-			diff := cmp.Diff(strings.Split(actual, "\n"), strings.Split(expected, "\n"))
-			_, _ = fmt.Fprintf(stderr, "%s differs from generated output:\n%s", out.relOut, diff)
-			_, _ = fmt.Fprintf(stderr, "%s is out of date; run `mise run tokens`.\n", out.relOut)
-		}
-	}
-	return stale, nil
+	return doc, lintDesignSpec(doc, body), nil
 }
 
 func splitDesignFrontmatter(raw []byte) (fm, body string, err error) {
@@ -216,17 +132,44 @@ func splitDesignFrontmatter(raw []byte) (fm, body string, err error) {
 	return "", "", errors.New("missing closing YAML frontmatter delimiter")
 }
 
+func loadSingleYAMLMapping(data []byte, label string) (*yaml.Node, error) {
+	noAlias, err := aliasdata.New(aliasdata.WithDisable(true))
+	if err != nil {
+		return nil, err
+	}
+	loader, err := yaml.NewLoader(
+		bytes.NewReader(data),
+		yaml.WithUniqueKeys(),
+		yaml.WithPlugin(loaderlimits.New(loaderlimits.DepthValue(yamlMaxDepth))),
+		yaml.WithPlugin(noAlias),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("parse %s: %w", label, err)
+	}
+	var doc yaml.Node
+	if err := loader.Load(&doc); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", label, err)
+	}
+	var extra yaml.Node
+	if err := loader.Load(&extra); err == nil {
+		return nil, fmt.Errorf("%s must contain exactly one YAML document", label)
+	} else if !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("parse %s: %w", label, err)
+	}
+	if len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
+		return nil, fmt.Errorf("%s must be a YAML mapping", label)
+	}
+	return doc.Content[0], nil
+}
+
 func parseDesignMD(raw []byte) (*designSpec, string, error) {
 	front, body, err := splitDesignFrontmatter(raw)
 	if err != nil {
 		return nil, "", err
 	}
-	var root yaml.Node
-	if err := yaml.Unmarshal([]byte(front), &root); err != nil {
-		return nil, "", fmt.Errorf("parse frontmatter: %w", err)
-	}
-	if len(root.Content) != 1 || root.Content[0].Kind != yaml.MappingNode {
-		return nil, "", errors.New("frontmatter must be a YAML mapping")
+	m, err := loadSingleYAMLMapping([]byte(front), "frontmatter")
+	if err != nil {
+		return nil, "", err
 	}
 	doc := &designSpec{
 		colorMap:   make(map[string]string),
@@ -235,7 +178,6 @@ func parseDesignMD(raw []byte) (*designSpec, string, error) {
 		spacingMap: make(map[string]string),
 	}
 	seen := make(map[string]bool)
-	m := root.Content[0]
 	for i := 0; i < len(m.Content); i += 2 {
 		keyNode, valNode := m.Content[i], m.Content[i+1]
 		key, err := mappingKey(keyNode, "frontmatter")
@@ -380,13 +322,23 @@ func parseComponentsMap(node *yaml.Node) ([]componentEntry, error) {
 		if err != nil {
 			return nil, err
 		}
+		if !designKeyRe.MatchString(name) {
+			return nil, fmt.Errorf("component key %q must match %s", name, designKeyRe.String())
+		}
 		if seen[name] {
 			return nil, fmt.Errorf("duplicate key %q in components", name)
 		}
 		seen[name] = true
-		props, _, err := parseScalarMap(node.Content[i+1], "components."+name)
+		props, propMap, err := parseScalarMap(node.Content[i+1], "components."+name)
 		if err != nil {
 			return nil, err
+		}
+		for k := range propMap {
+			switch k {
+			case "backgroundColor", "textColor", "typography", "rounded", "padding", "width", "height", "size":
+			default:
+				return nil, fmt.Errorf("unknown key %q in components.%q", k, name)
+			}
 		}
 		entries = append(entries, componentEntry{name: name, props: props})
 	}
@@ -708,6 +660,7 @@ func designFontFamilies(doc *designSpec) (sans, mono string) {
 
 func renderCSSVars(doc *designSpec) string {
 	var b strings.Builder
+	b.WriteString(generatedCSSHeader)
 	b.WriteString(":root {\n")
 	for _, p := range doc.colors {
 		fmt.Fprintf(&b, "  --fmind-color-%s: %s;\n", p.key, strings.ToLower(p.val))
@@ -739,6 +692,7 @@ func renderCSSVars(doc *designSpec) string {
 
 func renderTailwindCSS(doc *designSpec) string {
 	var b strings.Builder
+	b.WriteString(generatedCSSHeader)
 	b.WriteString("@theme {\n")
 	for _, p := range doc.colors {
 		fmt.Fprintf(&b, "  --color-%s: %s;\n", p.key, strings.ToLower(p.val))

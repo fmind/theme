@@ -16,11 +16,10 @@ neovim = "0.13.0"
 vhs = "2.0.1"
 zellij = "0.46.2"
 
-[tools."github:BtbN/FFmpeg-Builds"]
-version = "autobuild-2026-12-23-12-40"
-strip_components = 1
-bin_path = "bin"
+[tools."github:eugeneware/ffmpeg-static"]
+version = "b6.1.1"
+rename_exe = "ffmpeg"
 
-[tools."github:BtbN/FFmpeg-Builds".platforms]
-linux-arm64 = { asset_pattern = "*linuxarm64-lgpl.tar.xz" }
-linux-x64 = { asset_pattern = "*linux64-lgpl.tar.xz" }
+[tools."github:eugeneware/ffmpeg-static".platforms]
+linux-arm64 = { asset_pattern = "ffmpeg-linux-arm64" }
+linux-x64 = { asset_pattern = "ffmpeg-linux-x64" }

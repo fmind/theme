@@ -14,8 +14,6 @@ require (
 ignore (
 	artworks
 	banners
-	checks
-	docs
 	screenshots
 	themes
 	wallpapers

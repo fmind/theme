@@ -34,24 +34,22 @@ type subcommand struct {
 
 var commands = []subcommand{
 	{
-		name:      "design",
-		usage:     "Lint DESIGN.md and verify or regenerate CSS and Tailwind token files",
-		hasWrite:  true,
-		writeDesc: "Regenerate CSS and Tailwind token files in place",
-		run: func(ctx context.Context, root string, write bool, _, stderr io.Writer) error {
-			return themeops.RunDesign(ctx, root, write, stderr)
+		name:  "design",
+		usage: "Lint DESIGN.md frontmatter, tokens, contrast, and required sections",
+		run: func(ctx context.Context, root string, _ bool, _, stderr io.Writer) error {
+			return themeops.RunDesign(ctx, root, stderr)
 		},
 	},
 	{
 		name:      "generate",
-		usage:     "Verify or regenerate terminal, TextMate, Mermaid-in-Zensical, and SVG assets from canonical sources",
+		usage:     "Verify or regenerate CSS, Tailwind, terminal, CLI, TextMate, Mermaid-in-Zensical, and SVG assets",
 		hasWrite:  true,
-		writeDesc: "Regenerate derived theme and SVG files in place",
+		writeDesc: "Regenerate derived theme, CSS, and SVG files in place",
 		run:       themeops.RunGenerate,
 	},
 	{
 		name:  "audit-mise",
-		usage: "Audit root and screenshots mise locks with strict schema validation",
+		usage: "Run mise audit across root, artworks, and screenshots lockfiles",
 		run: func(ctx context.Context, root string, _ bool, _, stderr io.Writer) error {
 			return themeops.RunMiseAudit(ctx, root, stderr)
 		},
@@ -173,10 +171,7 @@ func dispatch(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	return sub.run(ctx, root, write, stdout, stderr)
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
-	ctx, stop := signalContext()
-	defer stop()
-
+func runWithContext(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	err := dispatch(ctx, args, stdout, stderr)
 	if err == nil || errors.Is(err, syscall.EPIPE) {
 		return 0
@@ -197,6 +192,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	return 1
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	ctx, stop := signalContext()
+	defer stop()
+	return runWithContext(ctx, args, stdout, stderr)
 }
 
 func main() {

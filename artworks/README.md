@@ -11,10 +11,10 @@ Local inspection previews (`all-variants.png`, `composition.png`, `reference-com
 ## Regenerate
 
 ```sh
-mise run artwork
+mise -C artworks install && mise run artwork
 ```
 
-The task runs the Go `theme-ops artwork` command using pure-Go HarfBuzz shaping (`go-text/typesetting`) and `resvg` (pinned in the root `mise.toml`).
+The task runs the Go `theme-ops artwork` command using pure-Go HarfBuzz shaping (`go-text/typesetting`) and `resvg` (pinned in `artworks/mise.toml`).
 
 Edit `internal/themeops/artwork.go` to change the design or canvas layouts.
 

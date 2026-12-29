@@ -56,7 +56,7 @@ func resolveScreenshotTools(ctx context.Context, root string) (map[string]string
 		}
 		if path != "" && filepath.Base(filepath.Dir(path)) == "shims" {
 			args := []string{"mise", "which", tool}
-			res, werr := runCommand(ctx, screenshotsDir, args, screenshotCheckTimeout)
+			res, werr := runCommandEnv(ctx, miseEnv(), screenshotsDir, args, screenshotCheckTimeout)
 			if werr != nil {
 				return nil, fmt.Errorf("mise which %s failed: %w", tool, werr)
 			}
@@ -79,7 +79,7 @@ func resolveScreenshotTools(ctx context.Context, root string) (map[string]string
 }
 
 func resolveScreenshotFont(ctx context.Context) (string, error) {
-	res, err := runCommand(ctx, "", []string{"fc-match", "-f", "%{file}", "GoogleSansCode Nerd Font Mono"}, screenshotCheckTimeout)
+	res, err := runCommandEnv(ctx, toolEnv(), "", []string{"fc-match", "-f", "%{file}", "GoogleSansCode Nerd Font Mono"}, screenshotCheckTimeout)
 	if err != nil {
 		return "", fmt.Errorf("fc-match failed: %w", err)
 	}
@@ -93,7 +93,7 @@ func resolveScreenshotFont(ctx context.Context) (string, error) {
 	return fontPath, nil
 }
 
-func stageFontsAndFixtures(root, work, home, fontPath string) error {
+func stageFontsAndFixtures(repoRoot *os.Root, work, home, fontPath string) error {
 	fontsDir := filepath.Join(home, ".local/share/fonts")
 	if err := os.MkdirAll(fontsDir, 0o750); err != nil {
 		return err
@@ -117,32 +117,47 @@ func stageFontsAndFixtures(root, work, home, fontPath string) error {
 		}
 	}
 	for _, name := range []string{"editor.lua", "demo.tape"} {
-		if err := atomicCopyFile(filepath.Join(root, "screenshots", name), filepath.Join(work, name)); err != nil {
+		if err := atomicCopyFromRoot(repoRoot, "screenshots/"+name, filepath.Join(work, name)); err != nil {
 			return err
 		}
 	}
-	samples, err := filepath.Glob(filepath.Join(root, "screenshots/samples/sample.*"))
+	samplesDir, err := repoRoot.Open("screenshots/samples")
 	if err != nil {
 		return err
 	}
-	for _, sample := range samples {
-		if err := atomicCopyFile(sample, filepath.Join(work, filepath.Base(sample))); err != nil {
+	defer func() { _ = samplesDir.Close() }()
+	sampleEntries, err := samplesDir.ReadDir(-1)
+	if err != nil {
+		return err
+	}
+	var sampleNames []string
+	for _, entry := range sampleEntries {
+		if matched, _ := filepath.Match("sample.*", entry.Name()); matched {
+			sampleNames = append(sampleNames, entry.Name())
+		}
+	}
+	if len(sampleNames) == 0 {
+		return errors.New("screenshots/samples missing sample.* fixtures")
+	}
+	slices.Sort(sampleNames)
+	for _, name := range sampleNames {
+		if err := atomicCopyFromRoot(repoRoot, "screenshots/samples/"+name, filepath.Join(work, name)); err != nil {
 			return err
 		}
 	}
-	return atomicCopyFile(filepath.Join(root, "themes", filepath.FromSlash(vhsTheme)), filepath.Join(work, "theme.tape"))
+	return atomicCopyFromRoot(repoRoot, "themes/"+vhsTheme, filepath.Join(work, "theme.tape"))
 }
 
-func stageScreenshotWorkspace(root, work string, binaries map[string]string, fontPath string) ([]string, error) {
+func stageScreenshotWorkspace(repoRoot *os.Root, work string, binaries map[string]string, fontPath string) ([]string, error) {
 	home := filepath.Join(work, "home")
 	config := filepath.Join(home, ".config")
 	for dest, src := range themeFiles {
 		target := filepath.Join(config, filepath.FromSlash(dest))
-		if err := atomicCopyFile(filepath.Join(root, "themes", filepath.FromSlash(src)), target); err != nil {
+		if err := atomicCopyFromRoot(repoRoot, "themes/"+src, target); err != nil {
 			return nil, err
 		}
 	}
-	if err := stageFontsAndFixtures(root, work, home, fontPath); err != nil {
+	if err := stageFontsAndFixtures(repoRoot, work, home, fontPath); err != nil {
 		return nil, err
 	}
 
@@ -221,6 +236,11 @@ bat --style=numbers --color=always preview.py
 
 // CaptureScreenshots validates fixtures and records both terminal screenshots atomically in an isolated environment.
 func CaptureScreenshots(ctx context.Context, root string, stdout, stderr io.Writer) error {
+	repoRoot, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = repoRoot.Close() }()
 	binaries, err := resolveScreenshotTools(ctx, root)
 	if err != nil {
 		return err
@@ -235,7 +255,7 @@ func CaptureScreenshots(ctx context.Context, root string, stdout, stderr io.Writ
 	}
 	defer func() { _ = os.RemoveAll(work) }()
 
-	env, err := stageScreenshotWorkspace(root, work, binaries, fontPath)
+	env, err := stageScreenshotWorkspace(repoRoot, work, binaries, fontPath)
 	if err != nil {
 		return err
 	}
@@ -269,7 +289,7 @@ func CaptureScreenshots(ctx context.Context, root string, stdout, stderr io.Writ
 		}
 	}
 	for _, name := range screenshotOutputs {
-		if err := atomicCopyFile(filepath.Join(work, name), filepath.Join(root, "screenshots", name)); err != nil {
+		if err := atomicCopyToRoot(repoRoot, filepath.Join(work, name), "screenshots/"+name); err != nil {
 			return err
 		}
 	}

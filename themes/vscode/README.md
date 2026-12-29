@@ -15,3 +15,5 @@ Keep this directory in place, for example in a clone of this repository. Run **D
 ## Antigravity
 
 Google Antigravity IDE loads VS Code color themes: run **Developer: Install Extension from Location...** from the Command Palette, select this directory, then select `fmind` in Preferences: Color Theme. In the Antigravity CLI (`agy`), keep `"colorScheme": "terminal"` in `~/.gemini/antigravity-cli/settings.json` alongside a Fmind terminal palette.
+
+`fmind-color-theme.json` is generated from `DESIGN.md` by `mise run generate`. Edit tokens in `DESIGN.md` instead of patching it directly.
