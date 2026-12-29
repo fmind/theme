@@ -36,7 +36,7 @@ Keep only three root Markdown files: `AGENTS.md`, `DESIGN.md`, and [README.md](R
 - **Install**: `mise install && mise run install`
 - **Format**: `mise run format`
 - **Offline gate**: `mise run all` (runs `check`, `test`, and `build`).
-- **Online audit**: `mise run secure` (runs `vuln`, `caps`, `audit-mise`, Trivy, online `arbitre`, and online `lychee`).
+- **Online audit**: `mise run secure` (runs `vuln`, `audit-mise`, Trivy, online `arbitre`, and online `lychee`).
 - **List tasks**: `mise tasks`
 - **Releases**: Follow [theme-release](.agents/skills/theme-release/SKILL.md).
 
