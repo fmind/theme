@@ -10,8 +10,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-
-	"github.com/google/go-cmp/cmp"
 )
 
 const (
@@ -150,7 +148,7 @@ func RunGenerate(_ context.Context, root string, write bool, stdout, stderr io.W
 		if !bytes.Equal(actualBytes, f.data) {
 			stale = true
 			if stderr != nil {
-				diff := cmp.Diff(strings.Split(string(actualBytes), "\n"), strings.Split(string(f.data), "\n"))
+				diff := formatLineDiff(actualBytes, f.data)
 				_, _ = fmt.Fprintf(stderr, "%s differs from generated output:\n%s", f.relPath, diff)
 				_, _ = fmt.Fprintf(stderr, "%s is out of date; run `mise run generate`.\n", f.relPath)
 			}
@@ -160,6 +158,28 @@ func RunGenerate(_ context.Context, root string, write bool, stdout, stderr io.W
 		return errors.New("generated theme or SVG files are out of date")
 	}
 	return nil
+}
+
+func formatLineDiff(actual, want []byte) string {
+	actualLines := strings.Split(string(actual), "\n")
+	wantLines := strings.Split(string(want), "\n")
+	start := 0
+	for start < len(actualLines) && start < len(wantLines) && actualLines[start] == wantLines[start] {
+		start++
+	}
+	actualEnd, wantEnd := len(actualLines), len(wantLines)
+	for actualEnd > start && wantEnd > start && actualLines[actualEnd-1] == wantLines[wantEnd-1] {
+		actualEnd--
+		wantEnd--
+	}
+	var b strings.Builder
+	for i := start; i < actualEnd; i++ {
+		fmt.Fprintf(&b, "-%d: %s\n", i+1, actualLines[i])
+	}
+	for i := start; i < wantEnd; i++ {
+		fmt.Fprintf(&b, "+%d: %s\n", i+1, wantLines[i])
+	}
+	return b.String()
 }
 
 func buildGeneratedFiles(repoRoot *os.Root, p paletteSpec) ([]generatedFile, error) {

@@ -114,8 +114,8 @@ func TestGenerateDetectsAndFixesDrift(t *testing.T) {
 	}
 	out.Reset()
 	errBuf.Reset()
-	if err := RunGenerate(t.Context(), tmpRoot, false, &out, &errBuf); err == nil || !strings.Contains(errBuf.String(), "themes/ghostty/fmind is out of date") {
-		t.Fatalf("expected drift error for ghostty, err=%v stderr=%q", err, errBuf.String())
+	if err := RunGenerate(t.Context(), tmpRoot, false, &out, &errBuf); err == nil || !strings.Contains(errBuf.String(), "themes/ghostty/fmind is out of date") || !strings.Contains(errBuf.String(), "-1: background = #000000\n") || !strings.Contains(errBuf.String(), "+1: ") {
+		t.Fatalf("expected drift error with diff for ghostty, err=%v stderr=%q", err, errBuf.String())
 	}
 	out.Reset()
 	errBuf.Reset()
