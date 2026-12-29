@@ -1,0 +1,22 @@
+# Docs: https://github.com/crate-ci/typos/blob/master/docs/reference.md
+
+[files]
+ignore-hidden = false
+extend-exclude = [
+  ".git/**",
+  "themes/**",
+  "screenshots/samples/**",
+  "artworks/manifest.json",
+]
+
+[default]
+locale = "en-us"
+
+[default.extend-words]
+PN = "PN" # Plural/segment identifier in artwork generation
+arbitre = "arbitre" # GitHub Actions linter (jdx/arbitre)
+colour = "colour" # Color alias used in internal/themeops
+iy = "iy" # Y-coordinate variable in internal/themeops/artwork_render.go
+labelled = "labelled" # British spelling in DESIGN.md
+ot = "ot" # Short variable name in artwork_render.go
+ue = "ue" # Short identifier segment in README.md

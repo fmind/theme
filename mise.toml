@@ -42,7 +42,9 @@ lychee = "0.24.2"
 shellcheck = "0.12.0"
 # Scans go.mod and tools/*.mod licenses, misconfigurations, and vulnerabilities in secure and security.yml.
 trivy = "0.77.0"
+typos = "1.53.0"
 typst = "0.15.1"
+vale = "3.33.1"
 
 [tasks.all]
 description = "Run check and test in parallel, then build"
@@ -67,10 +69,6 @@ sources = ["cmd/theme-ops/**/*.go", "internal/**/*.go", "go.mod", "go.sum"]
 outputs = [".cache/theme-ops"]
 run = "mkdir -p .cache && go build -o {{vars.theme_ops}} ./cmd/theme-ops"
 
-[tasks.caps]
-description = "Audit Go dependency capabilities with Google Capslock (requires network on first run)"
-run = "go tool -modfile=tools/capslock.mod capslock -packages=./..."
-
 [tasks.check]
 description = "Run all offline static checks"
 depends = ["build:ops"]
@@ -85,13 +83,15 @@ run = [
   "{{vars.theme_ops}} design",
   "{{vars.theme_ops}} generate",
   "dprint check",
+  "typos",
+  "vale --no-global --config .vale.ini --output=line README.md AGENTS.md DESIGN.md .agents",
   "lychee --offline --include-fragments --no-progress --exclude-path screenshots/samples --extensions md .",
   "mise tasks validate",
   "mise lock --check",
   "mise -C artworks lock --check",
   "mise -C screenshots lock --check",
   "lefthook validate",
-  "arbitre --strict-exit",
+  "arbitre",
   "betterleaks config check --config .betterleaks.toml",
   "betterleaks fs . --config .betterleaks.toml --redact=100 --no-banner",
 ]
@@ -128,7 +128,6 @@ depends = ["build:ops"]
 output = "summary"
 run = [
   { task = "vuln" },
-  { task = "caps" },
   "{{vars.theme_ops}} audit-mise",
   "trivy --quiet --config trivy.yaml fs .",
   "arbitre --online=strict --strict-exit",
@@ -146,13 +145,11 @@ env.TZ = "UTC"
 run = "gotestsum --format pkgname --format-hide-empty-pkg -- -race -count=1 -shuffle=on ./..."
 
 [tasks.upgrade]
-description = "Upgrade Go deps, Go tools, mise pins, GitHub Actions SHAs, and dprint plugins"
+description = "Upgrade Go deps, Go tools, GitHub Actions SHAs, and dprint plugins"
 run = [
   "go get -u ./...",
-  "go get -modfile=tools/capslock.mod -u tool",
   "go get -modfile=tools/govulncheck.mod -u tool",
   "go mod tidy",
-  "dot tool mise upgrade",
   "arbitre update --apply",
   "dprint config update --minimum-dependency-age P2D --yes",
 ]

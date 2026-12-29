@@ -5,7 +5,7 @@ name: Security
 # audits full Git history, locked dependencies, workflows, and external links.
 on:
   schedule:
-    - cron: "17 3 * * 1"
+    - cron: "53 3 * * 1"
   workflow_dispatch:
 permissions: {}
 defaults:

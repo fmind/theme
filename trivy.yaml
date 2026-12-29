@@ -1,5 +1,4 @@
 # Docs: https://trivy.dev/docs/latest/references/configuration/config-file/
-
 timeout: 15m
 exit-code: 1
 severity:
@@ -17,13 +16,26 @@ scan:
     - license
     - misconfig
     - vuln
+  # mise's npm tool locks use aube's pnpm-compatible format under its own name.
+  # Trivy skips isolated Go tool modfiles under tools/ unless mapped to gomod.
   file-patterns:
+    - pnpm:aube-lock\.yaml
     - 'gomod:tools/.*\.mod$'
   skip-dirs:
     - "**/.cache"
-    - "**/dist"
+    - "**/.hypothesis"
+    - "**/.pytest_cache"
+    - "**/.ruff_cache"
+    - "**/.terraform"
+    - "**/.ty_cache"
+    - "**/.venv"
+    - "**/__pycache__"
+    - "**/node_modules"
     - .git
+    - "**/dist"
     - site
+  skip-files:
+    - "**/.coverage*"
 vulnerability:
-  # Gate only actionable vulnerabilities; unfixed CVEs add noise with no patch to apply.
+  # Gate only actionable vulnerabilities because unfixed CVEs add noise with no patch to apply.
   ignore-unfixed: true
