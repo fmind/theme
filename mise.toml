@@ -142,7 +142,7 @@ run = "lychee --include-fragments --no-progress --exclude-path screenshots/sampl
 [tasks.test]
 description = "Run the offline test suite with the race detector"
 env.TZ = "UTC"
-run = "gotestsum --format pkgname --format-hide-empty-pkg -- -race -count=1 -shuffle=on ./..."
+run = "gotestsum --format pkgname --format-hide-empty-pkg -- -race -count=1 -shuffle=on -cover ./..."
 
 [tasks.upgrade]
 description = "Upgrade Go deps, Go tools, GitHub Actions SHAs, and dprint plugins"
