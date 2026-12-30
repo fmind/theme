@@ -34,7 +34,7 @@ jobs:
             full: true
           - name: Test on macOS
             os: macos-26
-            install_args: --locked -- go gotestsum typst
+            install_args: --locked -- go typst
             full: false
     steps:
       - name: Checkout repository

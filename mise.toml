@@ -35,7 +35,6 @@ betterleaks = "2.0.3"
 dprint = "0.67.2"
 go = "1.27.5"
 golangci-lint = "2.16.0"
-gotestsum = "1.13.0"
 lefthook = "2.3.3"
 lychee = "0.24.2"
 # Used implicitly by arbitre to lint GitHub Actions workflow run scripts.
@@ -142,7 +141,7 @@ run = "lychee --include-fragments --no-progress --exclude-path screenshots/sampl
 [tasks.test]
 description = "Run the offline test suite with the race detector"
 env.TZ = "UTC"
-run = "gotestsum --format pkgname --format-hide-empty-pkg -- -race -count=1 -shuffle=on -cover ./..."
+run = "go test -race -count=1 -shuffle=on -cover ./..."
 
 [tasks.upgrade]
 description = "Upgrade Go deps, Go tools, GitHub Actions SHAs, and dprint plugins"
