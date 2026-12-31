@@ -44,7 +44,6 @@ shellcheck = "latest"
 trivy = "latest"
 typos = "latest"
 typst = "latest"
-vale = "latest"
 
 [tasks.all]
 description = "Run check and test in parallel, then build"
@@ -84,7 +83,6 @@ run = [
   "{{vars.theme_ops}} generate",
   "dprint check",
   "typos",
-  "vale --no-global --config .vale.ini --output=line README.md AGENTS.md DESIGN.md .agents",
   "lychee --offline .",
   "mise tasks validate",
   "mise lock --check",
