@@ -5,7 +5,7 @@ lockfile_version = 5
 [[tools."github:linebender/resvg"]]
 version = "0.51.0"
 backend = "github:linebender/resvg"
-specifiers = ["0.51.0"]
+specifiers = ["latest"]
 
 [tools."github:linebender/resvg".options]
 asset_pattern = "resvg-linux-aarch64.tar.gz"
@@ -19,7 +19,7 @@ url_api = "https://api.github.com/repos/linebender/resvg/releases/assets/8468688
 [[tools."github:linebender/resvg"]]
 version = "0.51.0"
 backend = "github:linebender/resvg"
-specifiers = ["0.51.0"]
+specifiers = ["latest"]
 
 [tools."github:linebender/resvg".options]
 asset_pattern = "resvg-linux-x86_64.tar.gz"
@@ -33,7 +33,7 @@ url_api = "https://api.github.com/repos/linebender/resvg/releases/assets/8468699
 [[tools."github:linebender/resvg"]]
 version = "0.51.0"
 backend = "github:linebender/resvg"
-specifiers = ["0.51.0"]
+specifiers = ["latest"]
 
 [tools."github:linebender/resvg".options]
 asset_pattern = "resvg-macos-aarch64.zip"

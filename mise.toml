@@ -30,20 +30,21 @@ GOTOOLCHAIN = "local"
 TRIVY_NO_PROGRESS = "true"
 
 [tools]
-arbitre = "3.2.0"
-betterleaks = "2.0.3"
-dprint = "0.67.2"
-go = "1.27.5"
-golangci-lint = "2.16.0"
-lefthook = "2.3.3"
-lychee = "0.24.2"
+arbitre = "latest"
+betterleaks = "latest"
+dprint = "latest"
+go = "1.27"
+golangci-lint = "latest"
+lefthook = "latest"
+# Held: 0.25.0 lacks macos-arm64 release assets.
+lychee = "0.24"
 # Used implicitly by arbitre to lint GitHub Actions workflow run scripts.
-shellcheck = "0.12.0"
+shellcheck = "latest"
 # Scans go.mod and tools/*.mod licenses, misconfigurations, and vulnerabilities in secure and security.yml.
-trivy = "0.77.0"
-typos = "1.53.0"
-typst = "0.15.1"
-vale = "3.33.1"
+trivy = "latest"
+typos = "latest"
+typst = "latest"
+vale = "latest"
 
 [tasks.all]
 description = "Run check and test in parallel, then build"
@@ -84,7 +85,7 @@ run = [
   "dprint check",
   "typos",
   "vale --no-global --config .vale.ini --output=line README.md AGENTS.md DESIGN.md .agents",
-  "lychee --offline --include-fragments --no-progress --exclude-path screenshots/samples --extensions md .",
+  "lychee --offline .",
   "mise tasks validate",
   "mise lock --check",
   "mise -C artworks lock --check",
@@ -136,7 +137,7 @@ run = [
 [tasks."secure:links"]
 description = "Audit documentation links online"
 hide = true
-run = "lychee --include-fragments --no-progress --exclude-path screenshots/samples --exclude '^https://(help\\.x\\.com/|support\\.reddithelp\\.com/|www\\.gnu\\.org/software/coreutils/)' --max-concurrency 8 --retry-wait-time 2 --timeout 15 --max-retries 2 --extensions md ."
+run = "lychee ."
 
 [tasks.test]
 description = "Run the offline test suite with the race detector"
@@ -144,8 +145,10 @@ env.TZ = "UTC"
 run = "go test -race -count=1 -shuffle=on -cover ./..."
 
 [tasks.upgrade]
-description = "Upgrade Go deps, Go tools, GitHub Actions SHAs, and dprint plugins"
+description = "Upgrade mise tools, Go deps, Go tools, GitHub Actions SHAs, and dprint plugins"
 run = [
+  "mise lock --bump --yes",
+  "mise install",
   "go get -u ./...",
   "go get -modfile=tools/govulncheck.mod -u tool",
   "go mod tidy",

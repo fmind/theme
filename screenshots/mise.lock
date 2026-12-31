@@ -5,7 +5,7 @@ lockfile_version = 5
 [[tools.bat]]
 version = "0.27.0"
 backend = "aqua:sharkdp/bat"
-specifiers = ["0.27.0"]
+specifiers = ["latest"]
 
 [tools.bat."platforms.linux-arm64"]
 checksum = "sha256:42227d776ba1ee48f7f66d666264e36fbfcb826104bea565b740a6240727635e"
@@ -22,7 +22,7 @@ url_api = "https://api.github.com/repos/sharkdp/bat/releases/assets/803662118"
 [[tools.fish]]
 version = "4.10.0"
 backend = "aqua:fish-shell/fish-shell"
-specifiers = ["4.10.0"]
+specifiers = ["latest"]
 
 [tools.fish."platforms.linux-arm64"]
 checksum = "sha256:9565abfb3c873a542728ff9a2f9748971c9067d67362f4280fa86ae62502c5d6"
@@ -67,7 +67,7 @@ url_api = "https://api.github.com/repos/eugeneware/ffmpeg-static/releases/assets
 [[tools.neovim]]
 version = "0.13.0"
 backend = "aqua:neovim/neovim"
-specifiers = ["0.13.0"]
+specifiers = ["latest"]
 
 [tools.neovim."platforms.linux-arm64"]
 checksum = "sha256:2b7008f7f7dbf794b5d9e9a21422d629b4e46df98954b67eca1e0700c21f98b8"
@@ -84,7 +84,7 @@ url_api = "https://api.github.com/repos/neovim/neovim/releases/assets/856500097"
 [[tools.vhs]]
 version = "2.0.1"
 backend = "aqua:charmbracelet/vhs"
-specifiers = ["2.0.1"]
+specifiers = ["latest"]
 
 [tools.vhs."platforms.linux-arm64"]
 checksum = "sha256:40dd3f91461e95c20193bbec9b76089d1c164638a883e1cc9c83b588036f77a0"
@@ -101,7 +101,7 @@ provenance = "cosign"
 [[tools.zellij]]
 version = "0.46.2"
 backend = "aqua:zellij-org/zellij"
-specifiers = ["0.46.2"]
+specifiers = ["latest"]
 
 [tools.zellij."platforms.linux-arm64"]
 checksum = "sha256:962af63592b6fe2779fb2a0341ceb34c64957c5eaea04521b58930bf707a29da"

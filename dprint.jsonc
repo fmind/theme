@@ -3,6 +3,7 @@
   // Docs: https://dprint.dev/config/
   "lineWidth": 120,
   "excludes": [
+    ".mise/locks/**",
     "themes/**",
     "screenshots/samples/**",
     "artworks/manifest.json"

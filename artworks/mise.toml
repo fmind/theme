@@ -10,7 +10,7 @@ lockfile_platforms = ["linux-arm64", "linux-x64", "macos-arm64"]
 locked = true
 
 [tools."github:linebender/resvg"]
-version = "0.51.0"
+version = "latest"
 
 [tools."github:linebender/resvg".platforms]
 linux-arm64 = { asset_pattern = "resvg-linux-aarch64.tar.gz" }

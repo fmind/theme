@@ -10,11 +10,11 @@ lockfile_platforms = ["linux-arm64", "linux-x64"]
 locked = true
 
 [tools]
-bat = "0.27.0"
-fish = "4.10.0"
-neovim = "0.13.0"
-vhs = "2.0.1"
-zellij = "0.46.2"
+bat = "latest"
+fish = "latest"
+neovim = "latest"
+vhs = "latest"
+zellij = "latest"
 
 [tools."github:eugeneware/ffmpeg-static"]
 version = "b6.1.1"
