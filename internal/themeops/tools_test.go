@@ -1,6 +1,7 @@
 package themeops
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -654,32 +655,52 @@ func TestRunCommandTimeoutReturnsDeadlineExceeded(t *testing.T) {
 func TestRunCommandCancelReapsProcessGroup(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	pidFile := filepath.Join(dir, "child.pid")
+	pidFIFO := filepath.Join(dir, "child.pid.fifo")
+	if err := syscall.Mkfifo(pidFIFO, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fifo, err := os.OpenFile(pidFIFO, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = fifo.Close() }()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := runCommand(ctx, dir, []string{"sh", "-c", "sleep 10 & echo $! > child.pid.tmp && mv child.pid.tmp child.pid; wait"}, 10*time.Second)
+		_, err := runCommand(ctx, dir, []string{"sh", "-c", "sleep 10 & echo $! > child.pid.fifo; wait"}, 10*time.Second)
 		done <- err
 	}()
 
-	var pid int
-	startDeadline := time.Now().Add(5 * time.Second)
-	for {
-		rawPID, err := os.ReadFile(pidFile)
-		if err == nil {
-			pid, err = strconv.Atoi(strings.TrimSpace(string(rawPID)))
-			if err != nil {
-				t.Fatalf("parse child pid %q: %v", string(rawPID), err)
-			}
-			break
-		}
-		if time.Now().After(startDeadline) {
+	type pidRead struct {
+		raw string
+		err error
+	}
+	readDone := make(chan pidRead, 1)
+	go func() {
+		raw, rerr := bufio.NewReader(fifo).ReadString('\n')
+		readDone <- pidRead{raw: raw, err: rerr}
+	}()
+	waitTimer := time.NewTimer(5 * time.Second)
+	defer waitTimer.Stop()
+	var rawPID string
+	select {
+	case res := <-readDone:
+		if res.err != nil {
 			cancel()
-			t.Fatalf("child.pid not written before deadline (last err=%v)", err)
+			t.Fatalf("child.pid.fifo not written before deadline: %v", res.err)
 		}
-		time.Sleep(10 * time.Millisecond)
+		rawPID = res.raw
+	case <-waitTimer.C:
+		_ = fifo.Close()
+		cancel()
+		t.Fatal("child.pid.fifo not written before deadline: timed out waiting for fifo")
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(rawPID))
+	if err != nil {
+		cancel()
+		t.Fatalf("parse child pid %q: %v", rawPID, err)
 	}
 
 	cancel()
