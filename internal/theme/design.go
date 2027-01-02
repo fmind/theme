@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"math"
 	"os"
 	"regexp"
 	"slices"
@@ -15,9 +14,16 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v4"
+
+	rootassets "github.com/fmind/theme/v17"
+	"github.com/fmind/theme/v17/palette"
 )
 
-const generatedCSSHeader = "/* Generated from DESIGN.md by theme generate; do not edit directly. */\n"
+const (
+	generatedCSSHeader = "/* Generated from DESIGN.md by theme generate; do not edit directly. */\n"
+	// DefaultCSSPrefix is the default custom-property prefix for ExportCSS.
+	DefaultCSSPrefix = "fmind-"
+)
 
 // KVPair preserves key order for a scalar token map.
 type KVPair struct {
@@ -62,6 +68,8 @@ type Spec struct {
 	RoundedMap  map[string]string
 	Spacing     []KVPair
 	SpacingMap  map[string]string
+	Shadows     []KVPair
+	ShadowMap   map[string]string
 	Motion      []MotionEntry
 	MotionMap   map[string]MotionEntry
 	Components  []ComponentEntry
@@ -71,17 +79,9 @@ var (
 	hex6Re         = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 	durationMsRe   = regexp.MustCompile(`^\d+(?:\.\d+)?ms$`)
 	cssDimensionRe = regexp.MustCompile(`^-?\d+(?:\.\d+)?(?:px|rem|em|%)$`)
+	cssPrefixRe    = regexp.MustCompile(`^[a-z0-9-]*$`)
 	fontWeightRe   = regexp.MustCompile(`^[1-9]00$`)
 	lineHeightRe   = regexp.MustCompile(`^\d+(?:\.\d+)?(?:px|rem|em|%)?$`)
-
-	canonicalColorKeys = []string{
-		"canvas", "surface", "panel", "hairline", "separator", "muted", "foreground",
-		"primary", "focus", "wash", "selection",
-		"error", "error-accent", "error-surface",
-		"warning", "warning-accent", "highlight", "warning-surface",
-		"success", "success-accent", "success-surface",
-		"type", "information",
-	}
 
 	requiredDesignSections = []string{
 		"Overview",
@@ -122,14 +122,9 @@ var (
 	}
 )
 
-// CanonicalColorKeys returns a copy of the 23 canonical Fmind palette token names.
-func CanonicalColorKeys() []string {
-	return slices.Clone(canonicalColorKeys)
-}
-
 // LoadEmbeddedDesign parses and lints the embedded DESIGN.md document.
 func LoadEmbeddedDesign() (*Spec, error) {
-	raw, err := Assets.ReadFile("DESIGN.md")
+	raw, err := rootassets.Assets.ReadFile("DESIGN.md")
 	if err != nil {
 		return nil, err
 	}
@@ -172,6 +167,7 @@ func ParseDesign(raw []byte) (*Spec, []string, error) {
 		TypoMap:    make(map[string]TypographyEntry),
 		RoundedMap: make(map[string]string),
 		SpacingMap: make(map[string]string),
+		ShadowMap:  make(map[string]string),
 		MotionMap:  make(map[string]MotionEntry),
 	}
 	seenTop := make(map[string]bool)
@@ -328,6 +324,8 @@ func parseDesignYAMLBlock(doc *Spec, seenTop map[string]bool, raw string) error 
 			doc.Rounded, doc.RoundedMap, err = parseScalarMap(val, "rounded")
 		case "spacing":
 			doc.Spacing, doc.SpacingMap, err = parseScalarMap(val, "spacing")
+		case "shadows":
+			doc.Shadows, doc.ShadowMap, err = parseScalarMap(val, "shadows")
 		case "typography":
 			err = parseTypographySection(doc, val)
 		case "motion":
@@ -424,7 +422,7 @@ func parseComponentsSection(doc *Spec, node *yaml.Node) error {
 }
 
 // LintDesign validates DESIGN.md against canonical Fmind invariants (strict 23 colors,
-// schema rules, WCAG >= 4.5 contrast on components, and canonical H2 sections).
+// schema rules, WCAG >= 4.5 contrast on components, shadows, and canonical H2 sections).
 func LintDesign(doc *Spec, headings []string) []string {
 	return validateDesignSpec(doc, headings, true)
 }
@@ -440,9 +438,10 @@ func validateDesignSpec(doc *Spec, headings []string, requireCanonical bool) []s
 	if strings.TrimSpace(doc.Version) == "" || strings.TrimSpace(doc.Name) == "" || strings.TrimSpace(doc.Description) == "" {
 		out = append(out, "missing version, name, or description metadata")
 	}
-	wantColors := make(map[string]bool, len(canonicalColorKeys))
+	canonicalKeys := palette.Names()
+	wantColors := make(map[string]bool, len(canonicalKeys))
 	if requireCanonical {
-		for _, k := range canonicalColorKeys {
+		for _, k := range canonicalKeys {
 			wantColors[k] = true
 			if _, ok := doc.ColorMap[k]; !ok {
 				out = append(out, fmt.Sprintf("missing canonical color %q", k))
@@ -451,6 +450,7 @@ func validateDesignSpec(doc *Spec, headings []string, requireCanonical bool) []s
 	} else if len(doc.Colors) == 0 {
 		out = append(out, "colors are required")
 	}
+	colorSet := make(map[string]bool, len(doc.Colors))
 	seenHex := make(map[string]string, len(doc.Colors))
 	for _, p := range doc.Colors {
 		if requireCanonical && !wantColors[p.Key] {
@@ -461,6 +461,7 @@ func validateDesignSpec(doc *Spec, headings []string, requireCanonical bool) []s
 			out = append(out, fmt.Sprintf("color %q value %q is not #rrggbb hex", p.Key, p.Val))
 			continue
 		}
+		colorSet[low] = true
 		if requireCanonical {
 			if prev, dup := seenHex[low]; dup {
 				out = append(out, fmt.Sprintf("duplicate color hex %s on %q and %q", low, prev, p.Key))
@@ -471,6 +472,9 @@ func validateDesignSpec(doc *Spec, headings []string, requireCanonical bool) []s
 	}
 	if len(doc.Typography) == 0 || len(doc.Rounded) == 0 || len(doc.Motion) == 0 || strings.TrimSpace(doc.SpacingMap["unit"]) == "" {
 		out = append(out, "typography, rounded, motion, and spacing.unit are required")
+	}
+	if requireCanonical && len(doc.Shadows) == 0 {
+		out = append(out, "shadows are required")
 	}
 	for _, e := range doc.Typography {
 		if strings.TrimSpace(e.FontFamily) == "" {
@@ -497,6 +501,37 @@ func validateDesignSpec(doc *Spec, headings []string, requireCanonical bool) []s
 	for _, p := range doc.Spacing {
 		if !cssDimensionRe.MatchString(p.Val) {
 			out = append(out, fmt.Sprintf("spacing %q value %q must be a CSS dimension", p.Key, p.Val))
+		}
+	}
+	for _, p := range doc.Shadows {
+		if strings.TrimSpace(p.Val) == "" {
+			out = append(out, fmt.Sprintf("shadows %q value must not be empty", p.Key))
+			continue
+		}
+		for _, val := range findHexColors(p.Val) {
+			if !isPaletteHex(val, colorSet) {
+				out = append(out, fmt.Sprintf("shadows %q uses off-palette hex #%s", p.Key, val))
+			}
+		}
+		for _, val := range findShortHexInFragment(p.Val) {
+			if !isPaletteShortHex(val, colorSet) {
+				out = append(out, fmt.Sprintf("shadows %q uses off-palette hex #%s", p.Key, val))
+			}
+		}
+		for _, m := range cssRGBCallRe.FindAllStringSubmatch(p.Val, -1) {
+			if ch := cssRGBIntChannels.FindStringSubmatch(m[1]); ch != nil {
+				r, _ := strconv.Atoi(ch[1])
+				g, _ := strconv.Atoi(ch[2])
+				b, _ := strconv.Atoi(ch[3])
+				if !isValidRGB(r, g, b, colorSet) {
+					out = append(out, fmt.Sprintf("shadows %q uses off-palette rgb(%s,%s,%s)", p.Key, ch[1], ch[2], ch[3]))
+				}
+				continue
+			}
+			out = append(out, fmt.Sprintf("shadows %q uses off-palette %s", p.Key, strings.TrimSpace(m[0])))
+		}
+		for _, m := range cssColorFuncRe.FindAllStringSubmatch(p.Val, -1) {
+			out = append(out, fmt.Sprintf("shadows %q uses non-palette color function %s()", p.Key, strings.ToLower(m[1])))
 		}
 	}
 	for _, m := range doc.Motion {
@@ -568,7 +603,7 @@ func lintComponent(doc *Spec, comp ComponentEntry) []string {
 		fgHex, fgErr := resolveColorToken(doc, fgRef)
 		bgHex, bgErr := resolveColorToken(doc, bgRef)
 		if fgErr == nil && bgErr == nil {
-			if ratio := WCAGContrast(fgHex, bgHex); ratio < 4.5 {
+			if ratio, cerr := palette.Contrast(fgHex, bgHex); cerr == nil && ratio < 4.5 {
 				out = append(out, fmt.Sprintf("component %q contrast(%s, %s) = %.2f, want >= 4.5", comp.Name, fgHex, bgHex, ratio))
 			}
 		}
@@ -633,29 +668,6 @@ func resolveColorToken(doc *Spec, ref string) (string, error) {
 	return low, nil
 }
 
-// WCAGContrast computes the WCAG 2.1 contrast ratio between two #rrggbb hex colors.
-func WCAGContrast(a, b string) float64 {
-	lum := func(hexStr string) float64 {
-		weights := [3]float64{0.2126, 0.7152, 0.0722}
-		var total float64
-		for i, w := range weights {
-			v, _ := strconv.ParseUint(hexStr[1+i*2:3+i*2], 16, 8)
-			c := float64(v) / 255.0
-			lin := c / 12.92
-			if c > 0.04045 {
-				lin = math.Pow((c+0.055)/1.055, 2.4)
-			}
-			total += lin * w
-		}
-		return total
-	}
-	l1, l2 := lum(a), lum(b)
-	if l1 > l2 {
-		l1, l2 = l2, l1
-	}
-	return (l2 + 0.05) / (l1 + 0.05)
-}
-
 func designFontFamilies(doc *Spec) (sans, mono string) {
 	for _, e := range doc.Typography {
 		if strings.HasPrefix(e.Name, "code-") {
@@ -671,53 +683,55 @@ func designFontFamilies(doc *Spec) (sans, mono string) {
 	return sans, mono
 }
 
-func hexToRGBTriplet(hexStr string) string {
-	r, _ := strconv.ParseUint(hexStr[1:3], 16, 8)
-	g, _ := strconv.ParseUint(hexStr[3:5], 16, 8)
-	b, _ := strconv.ParseUint(hexStr[5:7], 16, 8)
-	return fmt.Sprintf("%d %d %d", r, g, b)
+// ValidateCSSPrefix validates a CSS custom-property prefix (lowercase ASCII, digits, or hyphens; empty allowed).
+func ValidateCSSPrefix(prefix string) error {
+	if !cssPrefixRe.MatchString(prefix) {
+		return fmt.Errorf("invalid CSS prefix %q (expected lowercase letters, digits, or hyphens)", prefix)
+	}
+	return nil
 }
 
-// ExportCSS renders DESIGN.md tokens as CSS custom properties on :root.
-func ExportCSS(doc *Spec) string {
+// ExportCSS renders DESIGN.md tokens as CSS custom properties on :root with the given prefix.
+func ExportCSS(doc *Spec, prefix string) (string, error) {
+	if err := ValidateCSSPrefix(prefix); err != nil {
+		return "", err
+	}
 	var b strings.Builder
 	b.WriteString(generatedCSSHeader)
 	b.WriteString(":root {\n")
 	for _, p := range doc.Colors {
-		fmt.Fprintf(&b, "  --fmind-color-%s: %s;\n", p.Key, strings.ToLower(p.Val))
+		fmt.Fprintf(&b, "  --%scolor-%s: %s;\n", prefix, p.Key, strings.ToLower(p.Val))
 	}
 	sans, mono := designFontFamilies(doc)
 	if sans != "" {
-		fmt.Fprintf(&b, "  --fmind-font-sans: %q, system-ui, sans-serif;\n", sans)
+		fmt.Fprintf(&b, "  --%sfont-sans: %q, system-ui, sans-serif;\n", prefix, sans)
 	}
 	if mono != "" {
-		fmt.Fprintf(&b, "  --fmind-font-mono: %q, ui-monospace, monospace;\n", mono)
+		fmt.Fprintf(&b, "  --%sfont-mono: %q, ui-monospace, monospace;\n", prefix, mono)
 	}
 	for _, e := range doc.Typography {
-		fmt.Fprintf(&b, "  --fmind-text-%s: %s;\n", e.Name, e.FontSize)
-		fmt.Fprintf(&b, "  --fmind-leading-%s: %s;\n", e.Name, e.LineHeight)
+		fmt.Fprintf(&b, "  --%stext-%s: %s;\n", prefix, e.Name, e.FontSize)
+		fmt.Fprintf(&b, "  --%sleading-%s: %s;\n", prefix, e.Name, e.LineHeight)
 		if strings.TrimSpace(e.LetterSpacing) != "" {
-			fmt.Fprintf(&b, "  --fmind-tracking-%s: %s;\n", e.Name, e.LetterSpacing)
+			fmt.Fprintf(&b, "  --%stracking-%s: %s;\n", prefix, e.Name, e.LetterSpacing)
 		}
-		fmt.Fprintf(&b, "  --fmind-font-weight-%s: %s;\n", e.Name, e.FontWeight)
+		fmt.Fprintf(&b, "  --%sfont-weight-%s: %s;\n", prefix, e.Name, e.FontWeight)
 	}
 	for _, p := range doc.Spacing {
-		fmt.Fprintf(&b, "  --fmind-spacing-%s: %s;\n", p.Key, p.Val)
+		fmt.Fprintf(&b, "  --%sspacing-%s: %s;\n", prefix, p.Key, p.Val)
 	}
 	for _, p := range doc.Rounded {
-		fmt.Fprintf(&b, "  --fmind-rounded-%s: %s;\n", p.Key, p.Val)
+		fmt.Fprintf(&b, "  --%srounded-%s: %s;\n", prefix, p.Key, p.Val)
 	}
 	for _, m := range doc.Motion {
-		fmt.Fprintf(&b, "  --fmind-motion-%s-duration: %s;\n", m.Name, m.Duration)
-		fmt.Fprintf(&b, "  --fmind-motion-%s-easing: %s;\n", m.Name, m.TimingFunction)
+		fmt.Fprintf(&b, "  --%smotion-%s-duration: %s;\n", prefix, m.Name, m.Duration)
+		fmt.Fprintf(&b, "  --%smotion-%s-easing: %s;\n", prefix, m.Name, m.TimingFunction)
 	}
-	if fg := doc.ColorMap["foreground"]; len(fg) == 7 {
-		rgb := hexToRGBTriplet(fg)
-		fmt.Fprintf(&b, "  --fmind-shadow-subtle: 0 1px 3px rgb(%s / 12%%);\n", rgb)
-		fmt.Fprintf(&b, "  --fmind-shadow-float: 0 1px 3px rgb(%s / 12%%), 0 8px 24px rgb(%s / 8%%);\n", rgb, rgb)
+	for _, s := range doc.Shadows {
+		fmt.Fprintf(&b, "  --%sshadow-%s: %s;\n", prefix, s.Key, s.Val)
 	}
 	b.WriteString("}\n")
-	return b.String()
+	return b.String(), nil
 }
 
 // ExportTailwind renders DESIGN.md tokens as a Tailwind CSS v4 @theme block.
@@ -758,10 +772,8 @@ func ExportTailwind(doc *Spec) string {
 		fmt.Fprintf(&b, "  --duration-%s: %s;\n", m.Name, m.Duration)
 		fmt.Fprintf(&b, "  --ease-%s: %s;\n", m.Name, m.TimingFunction)
 	}
-	if fg := doc.ColorMap["foreground"]; len(fg) == 7 {
-		rgb := hexToRGBTriplet(fg)
-		fmt.Fprintf(&b, "  --shadow-subtle: 0 1px 3px rgb(%s / 12%%);\n", rgb)
-		fmt.Fprintf(&b, "  --shadow-float: 0 1px 3px rgb(%s / 12%%), 0 8px 24px rgb(%s / 8%%);\n", rgb, rgb)
+	for _, s := range doc.Shadows {
+		fmt.Fprintf(&b, "  --shadow-%s: %s;\n", s.Key, s.Val)
 	}
 	b.WriteString("}\n")
 	return b.String()
@@ -791,12 +803,8 @@ func ExportJSON(doc *Spec) ([]byte, error) {
 		components[c.Name] = maps.Clone(c.Props)
 	}
 	var shadows map[string]string
-	if fg := doc.ColorMap["foreground"]; len(fg) == 7 {
-		rgb := hexToRGBTriplet(fg)
-		shadows = map[string]string{
-			"subtle": fmt.Sprintf("0 1px 3px rgb(%s / 12%%)", rgb),
-			"float":  fmt.Sprintf("0 1px 3px rgb(%s / 12%%), 0 8px 24px rgb(%s / 8%%)", rgb, rgb),
-		}
+	if len(doc.ShadowMap) > 0 {
+		shadows = maps.Clone(doc.ShadowMap)
 	}
 	payload := exportedJSON{
 		Version:     doc.Version,

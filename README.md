@@ -60,8 +60,10 @@ scoop install fmind/theme
 
 # mise or Go
 mise use -g github:fmind/theme
-go install github.com/fmind/theme/v16/cmd/theme@latest
+go install github.com/fmind/theme/v17/cmd/theme@latest
 ```
+
+For Go projects that only need the 23 hex constants, ANSI slots, or WCAG contrast helpers without embedded binary assets, import the zero-dependency `palette` package (`github.com/fmind/theme/v17/palette`).
 
 Or copy any target file under `themes/<tool>/` directly (see [Themes](#themes) for paths), or use Fmind's dotfiles repository ([fmind/dot](https://github.com/fmind/dot)) to deploy `~/.agents/DESIGN.md` and tool themes automatically.
 
@@ -69,22 +71,25 @@ Or copy any target file under `themes/<tool>/` directly (see [Themes](#themes) f
 
 ### CLI
 
-| Command            | Purpose                                                             | Key flags                                                           |
-| :----------------- | :------------------------------------------------------------------ | :------------------------------------------------------------------ |
-| `list`             | List embedded assets, sizes, and SHA-256 digests                    | `--json`                                                            |
-| `show PATH`        | Print `DESIGN.md` or any embedded asset verbatim to stdout          | `-h`/`--help`                                                       |
-| `sync`             | Atomically copy embedded assets into repo destinations              | `--file <src>=<dst>`, `--config`, `-n`/`--dry-run`, `--diff`        |
-| `check`            | Verify synced files and configured palette audits without writing   | `--file <src>=<dst>`, `--audit`, `--ignore-hex`, `--diff`, `--json` |
-| `audit [PATHS...]` | Scan CSS, SVG, HTML, and tape files against the 23 canonical colors | `--config`, `--ignore-hex`, `--json`                                |
-| `export`           | Export embedded or custom `DESIGN.md` as CSS, Tailwind v4, or JSON  | `--from`, `--format`, `-o`/`--output`                               |
-| `completion SHELL` | Print shell completions for `bash`, `zsh`, `fish`, or `pwsh`        | `-h`/`--help`                                                       |
+| Command            | Purpose                                                            | Key flags                                                           |
+| :----------------- | :----------------------------------------------------------------- | :------------------------------------------------------------------ |
+| `list [PREFIX]`    | List embedded assets, sizes, and SHA-256 digests (filterable)      | `--json`                                                            |
+| `show ASSET`       | Print `DESIGN.md` or any embedded asset by path or short alias     | `-h`/`--help`                                                       |
+| `sync`             | Atomically copy embedded files, aliases, or directories into repos | `--file <src>=<dst>`, `--config`, `-C`/`--dir`, `-n`, `--diff`      |
+| `check`            | Verify synced files and configured palette audits without writing  | `--file <src>=<dst>`, `--audit`, `--ignore-hex`, `--diff`, `--json` |
+| `audit [PATHS...]` | Scan CSS, SVG, HTML, and tape files against palette and CSS rules  | `--config`, `-C`/`--dir`, `--ignore-hex`, `--json`                  |
+| `export`           | Export embedded or custom `DESIGN.md` as CSS, Tailwind v4, or JSON | `--from`, `--format`, `--prefix`, `-o`/`--output`                   |
+| `completion SHELL` | Print shell completions for `bash`, `zsh`, `fish`, or `pwsh`       | `-h`/`--help`                                                       |
 
 ```bash
-theme sync --file themes/tailwind/fmind.css=assets/fmind.css
-theme check --file themes/tailwind/fmind.css=assets/fmind.css --audit docs/assets/banner.svg
+theme sync --file tailwind=assets/fmind.css
+theme sync --file mermaid=docs/mermaid
+theme check --file vhs=docs/assets/theme.tape --audit docs/assets/banner.svg
 theme audit docs/assets/banner.svg
-theme export --format tailwind
+theme export --format css --prefix ""
 ```
+
+Single-file ports under `themes/<tool>/` resolve by short tool alias (`vhs`, `css`, `tailwind`, `zensical`, `typst`, `design`, `logo`, `youtube-banner`), and multi-file ports (`mermaid`, `nvim`, `antigravity`) sync as directories. Add `theme:ignore` in a line comment to exempt an intentional third-party color line during `theme audit`.
 
 For multi-asset repositories, declare `sync:` and `audit:` rules in `theme.yaml` and run `theme sync` / `theme check`.
 
@@ -197,45 +202,7 @@ Static brand masters and ready-to-upload exports live under `artworks/`, `banner
 These tools need only a single preference to delegate colors to your Fmind terminal palette:
 
 - **Antigravity CLI (`agy`)**: keep `"colorScheme": "terminal"` in `~/.gemini/antigravity-cli/settings.json`.
-- **Claude Code**: run `/theme` and pick **Light (ANSI colors only)** (`"theme": "light-ansi"` in `~/.claude/settings.json`).
-- **Fastfetch**: set `"display": { "color": { "keys": "blue", "title": "green" } }` in `~/.config/fastfetch/config.jsonc`.
 - **GitHub Copilot CLI**: run `/settings theme default` (`"theme": "default"` in `~/.copilot/settings.json`).
-
-</details>
-
-### Environment one-liners
-
-<details>
-<summary>GREP_COLORS, JQ_COLORS, LESS_TERMCAP, and Lazydocker</summary>
-
-These tools need only environment variables or shared config keys (no standalone folder under `themes/`):
-
-- **GNU grep** (`GREP_COLORS`):
-
-```sh
-export GREP_COLORS='ms=01;38;2;32;33;36;48;2;254;239;195:mc=01;38;2;32;33;36;48;2;254;239;195:sl=:cx=:fn=01;38;2;23;78;166:ln=38;2;89;93;98:bn=38;2;89;93;98:se=38;2;89;93;98'
-```
-
-- **jq** (`JQ_COLORS`):
-
-```sh
-export JQ_COLORS='1;38;2;147;73;0:1;38;2;147;73;0:1;38;2;147;73;0:0;38;2;147;73;0:0;38;2;13;101;45:0;38;2;32;33;36:0;38;2;32;33;36:1;38;2;23;78;166'
-```
-
-- **man pages** (`less` via `LESS_TERMCAP_*`, setting `GROFF_NO_SGR=1` so `grotty` uses legacy overstriking):
-
-```bash
-export LESS_TERMCAP_mb=$'\e[1;31m'
-export LESS_TERMCAP_md=$'\e[1;34m'
-export LESS_TERMCAP_me=$'\e[0m'
-export LESS_TERMCAP_so=$'\e[48;2;210;227;252m\e[38;2;32;33;36m'
-export LESS_TERMCAP_se=$'\e[0m'
-export LESS_TERMCAP_us=$'\e[4;32m'
-export LESS_TERMCAP_ue=$'\e[0m'
-export GROFF_NO_SGR=1
-```
-
-- **Lazydocker**: reuse the `gui.theme` hex keys (`activeBorderColor`, `inactiveBorderColor`, `selectedLineBgColor`, `optionsTextColor`) from [LazyGit](themes/lazygit/fmind.yml).
 
 </details>
 

@@ -17,4 +17,3 @@ extend-ignore-re = [
 
 [default.extend-words]
 arbitre = "arbitre" # GitHub Actions linter (jdx/arbitre)
-ue = "ue" # Short identifier segment in README.md

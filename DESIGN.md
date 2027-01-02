@@ -157,6 +157,12 @@ Flat for terminals, diagrams and resting cards. Hierarchy comes from tonal layer
 
 Permit whisper-soft charcoal elevation strictly on scrolled sticky headers (`0 1px 3px rgb(32 33 36 / 12%)`) and floating web product showcases or popovers (`0 1px 3px rgb(32 33 36 / 12%), 0 8px 24px rgb(32 33 36 / 8%)`). Separate related groups with whitespace or a single 1px divider rather than nesting bordered cards inside cards.
 
+```yaml
+shadows:
+  subtle: "0 1px 3px rgb(32 33 36 / 12%)"
+  float: "0 1px 3px rgb(32 33 36 / 12%), 0 8px 24px rgb(32 33 36 / 8%)"
+```
+
 ## Shapes
 
 Softly rounded rectangles: 8px for small controls, 12px for code blocks and tiles, 16px for cards and illustration frames, 24px for marketing feature cards and showcase frames, and pills for buttons and badges. Lines are solid for flows and dashed for anything outside the boundary being described.

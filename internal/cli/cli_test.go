@@ -10,74 +10,115 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/fmind/theme/v16/internal/cli"
+	"github.com/fmind/theme/v17/internal/cli"
 )
 
 func TestCLISubcommands(t *testing.T) {
 	t.Parallel()
 
-	// Root help, version, and unknown command.
+	// Root help hides internal generate command; version and unknown command checks.
 	var out, errBuf bytes.Buffer
-	if code := cli.Run(t.Context(), []string{"theme"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 0 || !strings.Contains(out.String(), "USAGE:") {
+	if code := cli.Run(t.Context(), []string{"theme"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), "USAGE:") {
 		t.Fatalf("root help = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	if strings.Contains(out.String(), "generate") {
+		t.Fatalf("root help unexpectedly exposed internal generate command:\n%s", out.String())
 	}
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "--version"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 0 || out.String() != "theme version 16.0.0\n" {
+	if code := cli.Run(t.Context(), []string{"theme", "--version"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || out.String() != "theme version 17.0.0\n" {
 		t.Fatalf("--version = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "--version", "extra"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 2 {
+	if code := cli.Run(t.Context(), []string{"theme", "--version", "extra"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 2 {
 		t.Fatalf("--version extra = %d, want 2", code)
 	}
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "bogus", "--help"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 2 {
+	if code := cli.Run(t.Context(), []string{"theme", "bogus", "--help"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 2 {
 		t.Fatalf("bogus --help = %d, want 2", code)
+	}
+	// Unknown command with --json emits JSON error payload.
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "bogus", "--json"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 2 {
+		t.Fatalf("bogus --json = %d, want 2", code)
+	}
+	var bogusPayload map[string]string
+	if err := json.Unmarshal(errBuf.Bytes(), &bogusPayload); err != nil || bogusPayload["error_code"] != "usage_error" {
+		t.Fatalf("bogus --json stderr = %q (err=%v)", errBuf.String(), err)
 	}
 
 	// Signal exit codes.
 	ctxInt, cancelInt := context.WithCancelCause(t.Context())
 	cancelInt(cli.ErrSIGINT)
-	if code := cli.Run(ctxInt, []string{"theme"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 130 {
+	if code := cli.Run(ctxInt, []string{"theme"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 130 {
 		t.Errorf("SIGINT exit = %d, want 130", code)
 	}
 	ctxTerm, cancelTerm := context.WithCancelCause(t.Context())
 	cancelTerm(cli.ErrSIGTERM)
-	if code := cli.Run(ctxTerm, []string{"theme"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 143 {
+	if code := cli.Run(ctxTerm, []string{"theme"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 143 {
 		t.Errorf("SIGTERM exit = %d, want 143", code)
 	}
 
-	// list plain and JSON, show missing and valid.
+	// list plain, filtered alias, show alias, show missing.
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "list"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 0 || !strings.Contains(out.String(), "DESIGN.md") {
+	if code := cli.Run(t.Context(), []string{"theme", "list"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), "DESIGN.md") {
 		t.Fatalf("list = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "show", "missing.txt"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 1 || !strings.Contains(errBuf.String(), "not found") {
+	if code := cli.Run(t.Context(), []string{"theme", "list", "mermaid"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), "themes/mermaid/fmind.json") {
+		t.Fatalf("list mermaid = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "show", "design"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), "# Fmind Design") {
+		t.Fatalf("show design = (%d, len=%d, %q)", code, out.Len(), errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "show", "missing.txt"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 || !strings.Contains(errBuf.String(), "not found") {
 		t.Fatalf("show missing = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 
-	// sync dry-run, real sync, check drift with diff and JSON, audit with ignore-hex.
+	// sync dry-run, alias + directory sync, check drift with diff and JSON, --config base dir.
 	work := t.TempDir()
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "sync", "-C", work, "--json"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 2 || !strings.Contains(errBuf.String(), `"error_code":"usage_error"`) {
+	if code := cli.Run(t.Context(), []string{"theme", "sync", "-C", work, "--json"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 2 || !strings.Contains(errBuf.String(), `"error_code":"usage_error"`) {
 		t.Fatalf("sync empty json = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "sync", "-C", work, "--dry-run", "--diff", "--file", "themes/vhs/fmind.tape=docs/theme.tape"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 0 || !strings.Contains(out.String(), "would_create") {
+	if code := cli.Run(t.Context(), []string{"theme", "sync", "-C", work, "--dry-run", "--diff", "--file", "vhs=docs/theme.tape"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), "would_create") {
 		t.Fatalf("sync dry-run = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "sync", "-C", work, "--json", "--file", "themes/vhs/fmind.tape=docs/theme.tape"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 0 || !strings.Contains(out.String(), `"changed":1`) {
+	if code := cli.Run(t.Context(), []string{"theme", "sync", "-C", work, "--json", "--file", "vhs=docs/theme.tape", "--file", "mermaid=docs/mermaid"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), `"changed":3`) {
 		t.Fatalf("sync json = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+
+	// --config resolves relative to config file directory when -C is unset.
+	subDir := filepath.Join(work, "nested")
+	if err := os.MkdirAll(subDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	subCfg := filepath.Join(subDir, "theme.yaml")
+	if err := os.WriteFile(subCfg, []byte("sync:\n  - from: vhs\n    to: local.tape\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "sync", "--config", subCfg}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 {
+		t.Fatalf("sync --config sub = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	if _, err := os.Stat(filepath.Join(subDir, "local.tape")); err != nil {
+		t.Fatalf("expected --config to write inside config dir: %v", err)
 	}
 
 	// Corrupt synced file and verify check fails with diff and JSON.
@@ -86,52 +127,77 @@ func TestCLISubcommands(t *testing.T) {
 	}
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "check", "-C", work, "--diff", "--file", "themes/vhs/fmind.tape=docs/theme.tape"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 1 || !strings.Contains(errBuf.String(), "drift") {
+	if code := cli.Run(t.Context(), []string{"theme", "check", "-C", work, "--diff", "--file", "vhs=docs/theme.tape"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 || !strings.Contains(errBuf.String(), "drift") {
 		t.Fatalf("check drift = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "check", "-C", work, "--json", "--file", "themes/vhs/fmind.tape=docs/theme.tape"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 1 || !strings.Contains(out.String(), `"ok":false`) {
+	if code := cli.Run(t.Context(), []string{"theme", "check", "-C", work, "--json", "--file", "vhs=docs/theme.tape"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 || !strings.Contains(out.String(), `"ok":false`) {
 		t.Fatalf("check drift json = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 
-	// Audit with ignore-hex.
-	if err := os.WriteFile(filepath.Join(work, "custom.css"), []byte("a { color: #abcdef; }\n"), 0o600); err != nil {
+	// Audit with absolute path, short hex, filter: brightness, ignore-hex, and theme:ignore.
+	badCSS := filepath.Join(work, "custom.css")
+	if err := os.WriteFile(badCSS, []byte("a { color: #abcdef; }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "audit", "-C", work, "custom.css"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 1 || !strings.Contains(errBuf.String(), "#abcdef") {
-		t.Fatalf("audit bad = (%d, %q, %q)", code, out.String(), errBuf.String())
+	if code := cli.Run(t.Context(), []string{"theme", "check", "-C", work, "--audit", "custom.css"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 || !strings.Contains(errBuf.String(), "1 audit finding(s)") {
+		t.Fatalf("check audit fail = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "audit", "-C", work, "--ignore-hex", "#abcdef", "custom.css"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 0 {
+	if code := cli.Run(t.Context(), []string{"theme", "audit", badCSS}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 || !strings.Contains(errBuf.String(), "#abcdef") {
+		t.Fatalf("audit abs bad = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "audit", "-C", work, "--ignore-hex", "#abcdef", "custom.css"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 {
 		t.Fatalf("audit ignored = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 
-	// Export from stdin to file and JSON.
+	// Export missing required --format exits 2 (usage_error), and symlinked --from works.
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "show", "DESIGN.md"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 0 {
+	if code := cli.Run(t.Context(), []string{"theme", "export"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 2 || !strings.Contains(errBuf.String(), "--format") {
+		t.Fatalf("export missing --format = (%d, %q, %q), want 2", code, out.String(), errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "show", "DESIGN.md"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 {
 		t.Fatalf("show DESIGN.md = %d", code)
 	}
 	designText := out.String()
+	extDir := t.TempDir()
+	designFile := filepath.Join(extDir, "DESIGN.md")
+	if err := os.WriteFile(designFile, []byte(designText), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	designLink := filepath.Join(work, "linked-DESIGN.md")
+	if err := os.Symlink(designFile, designLink); err != nil {
+		t.Fatal(err)
+	}
 	exportDst := filepath.Join(work, "out/tokens.css")
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "export", "--from", "-", "--format", "css", "-o", exportDst}, strings.NewReader(designText), &out, &errBuf, "16.0.0"); code != 0 {
-		t.Fatalf("export stdin->file = (%d, %q, %q)", code, out.String(), errBuf.String())
+	if code := cli.Run(t.Context(), []string{"theme", "export", "--from", designLink, "--format", "css", "--prefix", "", "-o", exportDst}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 {
+		t.Fatalf("export symlink->file = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 	written, err := os.ReadFile(exportDst)
-	if err != nil || !strings.Contains(string(written), "--fmind-color-primary: #174ea6;") {
-		t.Fatalf("exported css unexpected: err=%v len=%d", err, len(written))
+	if err != nil || !strings.Contains(string(written), "--color-primary: #174ea6;") {
+		t.Fatalf("exported unprefixed css unexpected: err=%v body=%q", err, string(written))
 	}
-
-	// JSON error serialization check.
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "list", "--json", "extra"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 2 {
+	if code := cli.Run(t.Context(), []string{"theme", "export", "--format", "tailwind", "--prefix", "x-"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 2 {
+		t.Fatalf("export tailwind --prefix = %d, want 2", code)
+	}
+
+	// JSON error serialization check on extra list arguments.
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "list", "--json", "a", "b"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 2 {
 		t.Fatalf("list extra = %d, want 2", code)
 	}
 	var errPayload map[string]string
@@ -146,17 +212,17 @@ func (epipeWriter) Write([]byte) (int, error) { return 0, syscall.EPIPE }
 
 func TestCLIEpipeAndGenerate(t *testing.T) {
 	var errBuf bytes.Buffer
-	if code := cli.Run(t.Context(), []string{"theme", "list"}, strings.NewReader(""), epipeWriter{}, &errBuf, "16.0.0"); code != 0 {
+	if code := cli.Run(t.Context(), []string{"theme", "list"}, strings.NewReader(""), epipeWriter{}, &errBuf, "17.0.0"); code != 0 {
 		t.Fatalf("EPIPE exit = %d, want 0", code)
 	}
 
-	// Test generate --write and check inside temp repo.
+	// Test generate --write and check inside temp fmind/theme repo, and rejection on unrelated go.mod.
 	var showOut bytes.Buffer
-	if code := cli.Run(t.Context(), []string{"theme", "show", "DESIGN.md"}, strings.NewReader(""), &showOut, &errBuf, "16.0.0"); code != 0 {
+	if code := cli.Run(t.Context(), []string{"theme", "show", "DESIGN.md"}, strings.NewReader(""), &showOut, &errBuf, "17.0.0"); code != 0 {
 		t.Fatalf("show DESIGN.md = %d", code)
 	}
 	tmp := t.TempDir()
-	if err := os.WriteFile(filepath.Join(tmp, "go.mod"), []byte("module example.com/tmp\n\ngo 1.27\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(tmp, "go.mod"), []byte("module example.com/unrelated\n\ngo 1.27\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(tmp, "DESIGN.md"), showOut.Bytes(), 0o600); err != nil {
@@ -166,12 +232,39 @@ func TestCLIEpipeAndGenerate(t *testing.T) {
 
 	var out bytes.Buffer
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "generate", "--write"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 0 || !strings.Contains(out.String(), "Generated 3/3") {
+	if code := cli.Run(t.Context(), []string{"theme", "generate"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 {
+		t.Fatalf("generate in unrelated repo = (%d, %q, %q), want 1", code, out.String(), errBuf.String())
+	}
+
+	if err := os.WriteFile(filepath.Join(tmp, "go.mod"), []byte("module github.com/fmind/theme/v17\n\ngo 1.27\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "generate", "--write"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), "Generated 3/3") {
 		t.Fatalf("generate --write = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "generate", "--json"}, strings.NewReader(""), &out, &errBuf, "16.0.0"); code != 0 || !strings.Contains(out.String(), `"ok":true`) {
+	if code := cli.Run(t.Context(), []string{"theme", "generate", "--json"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), `"ok":true`) {
 		t.Fatalf("generate --json = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	// Drift detection in generate.
+	if err := os.WriteFile(filepath.Join(tmp, "themes/css/fmind.css"), []byte(":root {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "generate"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 || !strings.Contains(errBuf.String(), "out of date") {
+		t.Fatalf("generate drift = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	// Lint finding detection in generate.
+	if err := os.WriteFile(filepath.Join(tmp, "DESIGN.md"), []byte("---\nversion: alpha\n---\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "generate"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 || !strings.Contains(errBuf.String(), "DESIGN.md:") {
+		t.Fatalf("generate lint fail = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 }

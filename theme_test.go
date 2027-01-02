@@ -10,15 +10,16 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
 
-	"github.com/google/go-cmp/cmp"
 	"github.com/pelletier/go-toml/v2"
 	"go.yaml.in/yaml/v4"
 
-	theme "github.com/fmind/theme/v16"
+	"github.com/fmind/theme/v17/internal/theme"
+	"github.com/fmind/theme/v17/palette"
 )
 
 var (
@@ -29,6 +30,9 @@ var (
 	cssRuleBlockRe   = regexp.MustCompile(`([^{}]+)\{([^{}]*)\}`)
 	typstColorsRe    = regexp.MustCompile(`(?s)#let colors = \((.*?)\n\)`)
 	typstColorItemRe = regexp.MustCompile(`([a-z-]+):\s*rgb\("(#[0-9a-fA-F]{6})"\)`)
+	ghosttyPaletteRe = regexp.MustCompile(`(?m)^palette\s*=\s*(\d+)=(#[0-9a-fA-F]{6})\s*$`)
+	nvimTermColorRe  = regexp.MustCompile(`(?m)^vim\.g\.terminal_color_(\d+)\s*=\s*"(#[0-9a-fA-F]{6})"\s*$`)
+	vhsSetThemeRe    = regexp.MustCompile(`(?m)^Set Theme (\{.*\})\s*$`)
 	releaseManifests = []string{"themes/antigravity/plugin.json"}
 )
 
@@ -72,376 +76,116 @@ func gitFiles(t *testing.T, root string, pathspecs ...string) []string {
 	return res
 }
 
-func TestEmbeddedAssetsAndParity(t *testing.T) {
+func TestPaletteMatchesDesignMD(t *testing.T) {
 	t.Parallel()
-	root := repoRoot(t)
-	assets, err := theme.ListAssets()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(assets) < 25 {
-		t.Fatalf("expected >= 25 embedded assets, got %d", len(assets))
-	}
-	for _, a := range assets {
-		embedded, err := theme.ReadAsset(a.Path)
-		if err != nil {
-			t.Fatalf("ReadAsset(%q): %v", a.Path, err)
-		}
-		onDisk, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(a.Path)))
-		if err != nil {
-			t.Fatalf("read disk %s: %v", a.Path, err)
-		}
-		if !bytes.Equal(embedded, onDisk) {
-			t.Errorf("embedded %s differs from repository file", a.Path)
-		}
-	}
-	if _, err := theme.ReadAsset("../etc/passwd"); err == nil {
-		t.Error("expected traversal path error")
-	}
-	if _, err := theme.ReadAsset("themes/does-not-exist"); err == nil {
-		t.Error("expected missing asset error")
-	}
-}
-
-func TestDesignLintAndExport(t *testing.T) {
-	t.Parallel()
-	root := repoRoot(t)
 	doc, err := theme.LoadEmbeddedDesign()
 	if err != nil {
 		t.Fatalf("LoadEmbeddedDesign: %v", err)
 	}
-	if len(doc.Colors) != len(theme.CanonicalColorKeys()) {
-		t.Fatalf("expected %d canonical colors, got %d", len(theme.CanonicalColorKeys()), len(doc.Colors))
+	all := palette.All()
+	if len(doc.Colors) != len(all) {
+		t.Fatalf("DESIGN.md colors = %d, palette.All() = %d", len(doc.Colors), len(all))
 	}
-
-	jsonOut, err := theme.ExportJSON(doc)
-	if err != nil {
-		t.Fatalf("ExportJSON: %v", err)
-	}
-	var parsed map[string]any
-	if err := json.Unmarshal(jsonOut, &parsed); err != nil {
-		t.Fatalf("ExportJSON invalid JSON: %v", err)
-	}
-	if parsed["name"] != "Fmind" {
-		t.Errorf("ExportJSON name = %v, want Fmind", parsed["name"])
-	}
-
-	repoDesign, err := os.ReadFile(filepath.Join(root, "DESIGN.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	crlfDoc, crlfHeadings, err := theme.ParseDesign([]byte(strings.ReplaceAll(string(repoDesign), "\n", "\r\n")))
-	if err != nil {
-		t.Fatalf("ParseDesign CRLF: %v", err)
-	}
-	if findings := theme.LintDesign(crlfDoc, crlfHeadings); len(findings) > 0 {
-		t.Fatalf("LintDesign CRLF failed: %v", findings)
-	}
-
-	cases := []struct {
-		name    string
-		mutate  func(string) string
-		wantErr string
-	}{
-		{
-			name:    "broken token ref",
-			mutate:  func(s string) string { return strings.Replace(s, `"{colors.primary}"`, `"{colors.missing}"`, 1) },
-			wantErr: "unresolved token reference",
-		},
-		{
-			name: "low contrast",
-			mutate: func(s string) string {
-				return strings.Replace(s,
-					"  button-primary:\n    backgroundColor: \"{colors.primary}\"\n    textColor: \"{colors.canvas}\"",
-					"  button-primary:\n    backgroundColor: \"{colors.canvas}\"\n    textColor: \"{colors.hairline}\"",
-					1)
-			},
-			wantErr: "contrast(",
-		},
-		{
-			name:    "missing section",
-			mutate:  func(s string) string { return strings.Replace(s, "## Do's and Don'ts", "## Extra", 1) },
-			wantErr: "missing required section",
-		},
-		{
-			name:    "duplicate section",
-			mutate:  func(s string) string { return s + "\n## Colors\n" },
-			wantErr: "duplicate section heading",
-		},
-		{
-			name: "out of order sections",
-			mutate: func(s string) string {
-				s = strings.Replace(s, "## Shapes", "## TEMP_SWAP", 1)
-				s = strings.Replace(s, "## Layout", "## Shapes", 1)
-				return strings.Replace(s, "## TEMP_SWAP", "## Layout", 1)
-			},
-			wantErr: "out of canonical order",
-		},
-		{
-			name:    "missing canonical color",
-			mutate:  func(s string) string { return strings.Replace(s, "  information: \"#00636D\"\n", "", 1) },
-			wantErr: "missing canonical color",
-		},
-		{
-			name: "duplicate yaml key",
-			mutate: func(s string) string {
-				return strings.Replace(s, "  information: \"#00636D\"\n", "  information: \"#00636D\"\n  information: \"#00636D\"\n", 1)
-			},
-			wantErr: "duplicate key",
-		},
-		{
-			name:    "duplicate top-level block",
-			mutate:  func(s string) string { return s + "\n```yaml\nrounded:\n  sm: 4px\n```\n" },
-			wantErr: "duplicate top-level key",
-		},
-		{
-			name:    "invalid motion duration",
-			mutate:  func(s string) string { return strings.Replace(s, "duration: 150ms", "duration: 150s", 1) },
-			wantErr: "duration",
-		},
-		{
-			name:    "empty typography fontSize",
-			mutate:  func(s string) string { return strings.Replace(s, "fontSize: 48px", `fontSize: ""`, 1) },
-			wantErr: "fontSize",
-		},
-		{
-			name: "unknown typography key",
-			mutate: func(s string) string {
-				return strings.Replace(s, "fontSize: 48px", "fontSize: 48px\n    bogus: 1px", 1)
-			},
-			wantErr: `unknown key "bogus"`,
-		},
-		{
-			name: "unknown component property",
-			mutate: func(s string) string {
-				return strings.Replace(s, "  cursor:\n    backgroundColor: \"{colors.focus}\"", "  cursor:\n    backgroundColor: \"{colors.focus}\"\n    borderColor: \"{colors.hairline}\"", 1)
-			},
-			wantErr: `unknown key "borderColor"`,
-		},
-		{
-			name: "color-only component raw hex",
-			mutate: func(s string) string {
-				return strings.Replace(s, "  cursor:\n    backgroundColor: \"{colors.focus}\"", "  cursor:\n    backgroundColor: \"#123456\"", 1)
-			},
-			wantErr: `component "cursor".backgroundColor`,
-		},
-		{
-			name: "color-only component wrong token group",
-			mutate: func(s string) string {
-				return strings.Replace(s, "  cursor:\n    backgroundColor: \"{colors.focus}\"", "  cursor:\n    backgroundColor: \"{typography.display}\"", 1)
-			},
-			wantErr: "expected {colors.<name>}",
-		},
-		{
-			name:    "invalid rounded value",
-			mutate:  func(s string) string { return strings.Replace(s, "  md: 8px", `  md: ""`, 1) },
-			wantErr: `rounded "md"`,
-		},
-	}
-	for _, tc := range cases {
-		d, h, perr := theme.ParseDesign([]byte(tc.mutate(string(repoDesign))))
-		if perr != nil {
-			if !strings.Contains(perr.Error(), tc.wantErr) {
-				t.Errorf("%s: parse error = %q, want %q", tc.name, perr, tc.wantErr)
-			}
-			continue
-		}
-		findings := theme.LintDesign(d, h)
-		joined := strings.Join(findings, "\n")
-		if !strings.Contains(joined, tc.wantErr) {
-			t.Errorf("%s: findings = %q, want %q", tc.name, joined, tc.wantErr)
+	for i, tok := range all {
+		got := doc.Colors[i]
+		if got.Key != tok.Name || !strings.EqualFold(got.Val, tok.Hex) {
+			t.Errorf("color[%d]: DESIGN.md=(%q,%q) palette=(%q,%q)", i, got.Key, got.Val, tok.Name, tok.Hex)
 		}
 	}
 }
 
-func TestSyncAndConfig(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	cfgText := `
-sync:
-  - from: themes/vhs/fmind.tape
-    to: docs/assets/theme.tape
-  - from: artworks/logo.png
-    to: static/logo.png
-audit:
-  paths:
-    - docs/assets/theme.tape
-  ignore_hex:
-    - "#123456"
-`
-	cfg, err := theme.ParseConfig([]byte(cfgText))
-	if err != nil {
-		t.Fatalf("ParseConfig: %v", err)
-	}
-	if len(cfg.Sync) != 2 || len(cfg.Audit.Paths) != 1 {
-		t.Fatalf("unexpected parsed config: %+v", cfg)
-	}
-	if _, err := theme.ParseConfig([]byte("bogus: true\n")); err == nil {
-		t.Error("expected unknown config key rejection")
-	}
-	if _, err := theme.ParseConfig([]byte("a: &x\n  from: DESIGN.md\n  to: a\nsync:\n  - *x\n")); err == nil {
-		t.Error("expected YAML alias rejection")
-	}
-
-	// Dry run creates nothing.
-	dry, err := theme.Sync(dir, cfg.Sync, theme.SyncOptions{DryRun: true, Diff: true})
-	if err != nil {
-		t.Fatalf("Sync dry-run: %v", err)
-	}
-	if dry.Changed != 2 {
-		t.Fatalf("dry-run changed = %d, want 2", dry.Changed)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "docs/assets/theme.tape")); err == nil {
-		t.Fatal("dry-run must not write files")
-	}
-
-	// Check reports missing files.
-	chk, err := theme.Sync(dir, cfg.Sync, theme.SyncOptions{CheckOnly: true, Diff: true})
-	if err != nil {
-		t.Fatalf("Sync check missing: %v", err)
-	}
-	if chk.Drifted != 2 {
-		t.Fatalf("missing drifted = %d, want 2", chk.Drifted)
-	}
-
-	// Real sync writes atomically.
-	rep, err := theme.Sync(dir, cfg.Sync, theme.SyncOptions{})
-	if err != nil {
-		t.Fatalf("Sync write: %v", err)
-	}
-	if rep.Changed != 2 {
-		t.Fatalf("sync changed = %d, want 2", rep.Changed)
-	}
-
-	// Clean check passes.
-	chk, err = theme.Sync(dir, cfg.Sync, theme.SyncOptions{CheckOnly: true})
-	if err != nil || chk.Drifted != 0 || chk.Unchanged != 2 {
-		t.Fatalf("clean check = (%+v, %v), want 0 drifted, 2 unchanged", chk, err)
-	}
-
-	// Drift detected with line diff.
-	if err := os.WriteFile(filepath.Join(dir, "docs/assets/theme.tape"), []byte("Set Theme {}\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	chk, err = theme.Sync(dir, cfg.Sync, theme.SyncOptions{CheckOnly: true, Diff: true})
-	if err != nil || chk.Drifted != 1 || chk.Results[0].Diff == "" {
-		t.Fatalf("drift check = (%+v, %v), want 1 drifted with diff", chk, err)
-	}
-
-	// Traversal and symlink targets are rejected.
-	if _, err := theme.Sync(dir, []theme.FileMapping{{From: "DESIGN.md", To: "../escape.md"}}, theme.SyncOptions{}); err == nil {
-		t.Error("expected path traversal rejection")
-	}
-	linkPath := filepath.Join(dir, "link.tape")
-	if err := os.Symlink(filepath.Join(dir, "docs/assets/theme.tape"), linkPath); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := theme.Sync(dir, []theme.FileMapping{{From: "themes/vhs/fmind.tape", To: "link.tape"}}, theme.SyncOptions{}); err == nil {
-		t.Error("expected symlink overwrite rejection")
-	}
-}
-
-func TestAuditScanners(t *testing.T) {
-	t.Parallel()
-	palette, err := theme.CanonicalPalette()
-	if err != nil {
-		t.Fatal(err)
-	}
-	cases := []struct {
-		name    string
-		rel     string
-		text    string
-		wantBad bool
-	}{
-		{
-			name:    "valid palette hex and rgba alpha",
-			rel:     "themes/css/fmind.css",
-			text:    "color: #174ea6; background: #174ea61a; shadow: rgb(32 33 36 / 12%);",
-			wantBad: false,
-		},
-		{
-			name:    "reject off-palette hex",
-			rel:     "themes/css/fmind.css",
-			text:    "color: #123456;",
-			wantBad: true,
-		},
-		{
-			name:    "reject AARRGGBB hex disguised as RRGGBBAA",
-			rel:     "themes/css/fmind.css",
-			text:    "color: #ff174ea6;",
-			wantBad: true,
-		},
-		{
-			name:    "reject uppercase CSS RGB",
-			rel:     "themes/css/fmind.css",
-			text:    "color: RGB(1, 2, 3);",
-			wantBad: true,
-		},
-		{
-			name:    "reject off-palette fish bare hex",
-			rel:     "themes/fish/fmind.theme",
-			text:    "fish_color_normal 123456\n",
-			wantBad: true,
-		},
-		{
-			name:    "ignore 6-hex substring inside fish comment word",
-			rel:     "themes/fish/fmind.theme",
-			text:    "# embedded colors stay valid\nfish_color_normal 202124\n",
-			wantBad: false,
-		},
-		{
-			name:    "reject off-palette ripgrep RGB",
-			rel:     "themes/ripgrep/fmind.ripgreprc",
-			text:    "--colors=path:fg:1,2,3\n",
-			wantBad: true,
-		},
-		{
-			name:    "reject off-palette GREP_COLORS SGR",
-			rel:     "README.md",
-			text:    `export GREP_COLORS='fn=01;38;2;1;2;3'`,
-			wantBad: true,
-		},
-		{
-			name:    "reject invalid ANSI SGR code",
-			rel:     "README.md",
-			text:    `export LESS_TERMCAP_so=$'\e[999m'`,
-			wantBad: true,
-		},
-	}
-	for _, tc := range cases {
-		got := theme.AuditText(tc.rel, tc.text, palette)
-		if (len(got) > 0) != tc.wantBad {
-			t.Errorf("%s: AuditText(%q) = %v, wantBad=%v", tc.name, tc.rel, got, tc.wantBad)
-		}
-	}
-
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "ok.svg"), []byte(`<svg xmlns="http://www.w3.org/2000/svg"><rect fill="#174EA6"/></svg>`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "bad.css"), []byte("a { color: #123456; }\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	rep, err := theme.Audit(dir, []string{"."}, theme.AuditOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rep.CheckedFiles != 2 || len(rep.Findings) != 1 || rep.Findings[0].Value != "#123456" {
-		t.Fatalf("unexpected audit report: %+v", rep)
-	}
-	repIgnored, err := theme.Audit(dir, []string{"."}, theme.AuditOptions{IgnoreHex: []string{"#123456"}})
-	if err != nil || len(repIgnored.Findings) != 0 {
-		t.Fatalf("ignore_hex audit failed: rep=%+v err=%v", repIgnored, err)
-	}
-}
-
-func TestGenerateCleanOnRepo(t *testing.T) {
+func TestTerminalPortsMatchPaletteANSI(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
-	rep, err := theme.Generate(root, false)
-	if err != nil {
-		t.Fatalf("theme.Generate check failed: %v (rep=%+v)", err, rep)
+	want := palette.ANSI()
+	for i := range want {
+		want[i] = strings.ToLower(want[i])
 	}
+
+	ghosttyRaw, err := os.ReadFile(filepath.Join(root, "themes/ghostty/fmind"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := parseIndexedANSI(string(ghosttyRaw), ghosttyPaletteRe); err != nil || got != want {
+		t.Errorf("themes/ghostty/fmind ANSI mismatch: err=%v\ngot:  %v\nwant: %v", err, got, want)
+	}
+
+	nvimRaw, err := os.ReadFile(filepath.Join(root, "themes/nvim/colors/fmind.lua"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := parseIndexedANSI(string(nvimRaw), nvimTermColorRe); err != nil || got != want {
+		t.Errorf("themes/nvim/colors/fmind.lua ANSI mismatch: err=%v\ngot:  %v\nwant: %v", err, got, want)
+	}
+
+	vhsRaw, err := os.ReadFile(filepath.Join(root, "themes/vhs/fmind.tape"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := vhsSetThemeRe.FindSubmatch(vhsRaw)
+	if len(m) < 2 {
+		t.Fatal("themes/vhs/fmind.tape missing Set Theme JSON")
+	}
+	var vhsMap map[string]string
+	if err := json.Unmarshal(m[1], &vhsMap); err != nil {
+		t.Fatalf("parse VHS Set Theme JSON: %v", err)
+	}
+	vhsKeys := [16]string{
+		"black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+		"brightBlack", "brightRed", "brightGreen", "brightYellow",
+		"brightBlue", "brightMagenta", "brightCyan", "brightWhite",
+	}
+	var vhsANSI [16]string
+	for i, k := range vhsKeys {
+		vhsANSI[i] = strings.ToLower(vhsMap[k])
+	}
+	if vhsANSI != want {
+		t.Errorf("themes/vhs/fmind.tape ANSI mismatch:\ngot:  %v\nwant: %v", vhsANSI, want)
+	}
+
+	starRaw, err := os.ReadFile(filepath.Join(root, "themes/starship/fmind.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var starDoc struct {
+		Palettes struct {
+			Fmind map[string]string `toml:"fmind"`
+		} `toml:"palettes"`
+	}
+	if err := toml.Unmarshal(starRaw, &starDoc); err != nil {
+		t.Fatalf("parse themes/starship/fmind.toml: %v", err)
+	}
+	starKeys := [16]string{
+		"black", "red", "green", "yellow", "blue", "purple", "cyan", "white",
+		"bright-black", "bright-red", "bright-green", "bright-yellow",
+		"bright-blue", "bright-purple", "bright-cyan", "bright-white",
+	}
+	var starANSI [16]string
+	for i, k := range starKeys {
+		starANSI[i] = strings.ToLower(starDoc.Palettes.Fmind[k])
+	}
+	if starANSI != want {
+		t.Errorf("themes/starship/fmind.toml ANSI mismatch:\ngot:  %v\nwant: %v", starANSI, want)
+	}
+}
+
+func parseIndexedANSI(text string, re *regexp.Regexp) ([16]string, error) {
+	var out [16]string
+	var seen [16]bool
+	for _, m := range re.FindAllStringSubmatch(text, -1) {
+		idx, err := strconv.Atoi(m[1])
+		if err != nil || idx < 0 || idx > 15 {
+			return out, fmt.Errorf("invalid ANSI index %q", m[1])
+		}
+		out[idx] = strings.ToLower(m[2])
+		seen[idx] = true
+	}
+	for i, ok := range seen {
+		if !ok {
+			return out, fmt.Errorf("missing ANSI slot %d", i)
+		}
+	}
+	return out, nil
 }
 
 func TestMarkdownLayout(t *testing.T) {
@@ -453,8 +197,9 @@ func TestMarkdownLayout(t *testing.T) {
 			rootMDs = append(rootMDs, rel)
 		}
 	}
-	if diff := cmp.Diff([]string{"AGENTS.md", "DESIGN.md", "README.md"}, rootMDs); diff != "" {
-		t.Fatalf("root markdown files mismatch (-want +got):\n%s", diff)
+	wantMDs := []string{"AGENTS.md", "DESIGN.md", "README.md"}
+	if !slices.Equal(wantMDs, rootMDs) {
+		t.Fatalf("root markdown files = %v, want %v", rootMDs, wantMDs)
 	}
 	for _, rel := range gitFiles(t, root, "themes", "artworks", "banners", "wallpapers") {
 		if filepath.Base(rel) == "README.md" {
@@ -466,10 +211,7 @@ func TestMarkdownLayout(t *testing.T) {
 func TestCatalogAndPaletteDocumented(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
-	colors, err := theme.CanonicalPalette()
-	if err != nil {
-		t.Fatal(err)
-	}
+	colors := theme.CanonicalPalette()
 	raw, err := os.ReadFile(filepath.Join(root, "README.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -501,8 +243,8 @@ func TestCatalogAndPaletteDocumented(t *testing.T) {
 		}
 	}
 	slices.Sort(apps)
-	if diff := cmp.Diff(apps, documented); diff != "" {
-		t.Fatalf("README ### Themes ports mismatch (-themes/ +README.md):\n%s", diff)
+	if !slices.Equal(apps, documented) {
+		t.Fatalf("README ### Themes ports = %v, themes/ = %v", documented, apps)
 	}
 
 	_, afterPalette, ok := strings.Cut(readme, "\n### Palette\n")
@@ -539,10 +281,7 @@ func TestCatalogAndPaletteDocumented(t *testing.T) {
 func TestStructuredThemeFilesAndColors(t *testing.T) {
 	t.Parallel()
 	root := repoRoot(t)
-	colors, err := theme.CanonicalPalette()
-	if err != nil {
-		t.Fatal(err)
-	}
+	colors := theme.CanonicalPalette()
 	themeFiles := gitFiles(t, root, "themes")
 	var manifests []string
 	offPalette := make([]theme.AuditFinding, 0, len(themeFiles))
@@ -582,8 +321,8 @@ func TestStructuredThemeFilesAndColors(t *testing.T) {
 		}
 		offPalette = append(offPalette, theme.AuditText(rel, text, colors)...)
 	}
-	if diff := cmp.Diff(releaseManifests, manifests); diff != "" {
-		t.Errorf("release manifests mismatch (-want +got):\n%s", diff)
+	if !slices.Equal(releaseManifests, manifests) {
+		t.Errorf("release manifests = %v, want %v", manifests, releaseManifests)
 	}
 	readmeBytes, err := os.ReadFile(filepath.Join(root, "README.md"))
 	if err != nil {
@@ -747,8 +486,8 @@ func TestTypstCompileAndColors(t *testing.T) {
 	for _, m := range typstColorItemRe.FindAllStringSubmatch(block[1], -1) {
 		gotColors[m[1]] = strings.ToLower(m[2])
 	}
-	if diff := cmp.Diff(wantColors, gotColors); diff != "" {
-		t.Fatalf("themes/typst/fmind.typ colors mismatch (-DESIGN.md +fmind.typ):\n%s", diff)
+	if !maps.Equal(wantColors, gotColors) {
+		t.Fatalf("themes/typst/fmind.typ colors mismatch: got=%v want=%v", gotColors, wantColors)
 	}
 
 	work := t.TempDir()

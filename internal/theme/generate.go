@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
+
+const expectedModulePrefix = "module github.com/fmind/theme"
 
 // GenerateReport summarizes a generate or verify run inside the fmind/theme repository.
 type GenerateReport struct {
@@ -18,22 +21,45 @@ type GenerateReport struct {
 	Results  []FileResult `json:"results"`
 }
 
-// FindRepoRoot walks upward from start until a directory containing DESIGN.md and go.mod is found.
+// FindRepoRoot walks upward from start until the fmind/theme repository root is found.
 func FindRepoRoot(start string) (string, error) {
 	cur, err := filepath.Abs(start)
 	if err != nil {
 		return "", err
 	}
 	for {
-		if isRegularFile(filepath.Join(cur, "DESIGN.md")) && isRegularFile(filepath.Join(cur, "go.mod")) {
+		if isThemeRepoRoot(cur) {
 			return cur, nil
 		}
 		parent := filepath.Dir(cur)
 		if parent == cur {
-			return "", errors.New("could not locate fmind/theme repository root (missing DESIGN.md and go.mod)")
+			return "", errors.New("could not locate fmind/theme repository root (missing DESIGN.md and github.com/fmind/theme go.mod)")
 		}
 		cur = parent
 	}
+}
+
+func isThemeRepoRoot(dir string) bool {
+	if !isRegularFile(filepath.Join(dir, "DESIGN.md")) || !isRegularFile(filepath.Join(dir, "go.mod")) {
+		return false
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = root.Close() }()
+	raw, err := root.ReadFile("go.mod")
+	if err != nil {
+		return false
+	}
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "//") {
+			continue
+		}
+		return trimmed == expectedModulePrefix || strings.HasPrefix(trimmed, expectedModulePrefix+"/")
+	}
+	return false
 }
 
 func isRegularFile(p string) bool {
@@ -57,11 +83,15 @@ func Generate(root string, write bool) (*GenerateReport, error) {
 		return &GenerateReport{Write: write, Findings: findings, Results: []FileResult{}}, errors.New("DESIGN.md lint findings")
 	}
 
+	cssOut, err := ExportCSS(doc, DefaultCSSPrefix)
+	if err != nil {
+		return nil, err
+	}
 	files := []struct {
 		relPath string
 		data    []byte
 	}{
-		{relPath: "themes/css/fmind.css", data: []byte(ExportCSS(doc))},
+		{relPath: "themes/css/fmind.css", data: []byte(cssOut)},
 		{relPath: "themes/tailwind/fmind.css", data: []byte(ExportTailwind(doc))},
 		{relPath: "screenshots/palette.svg", data: RenderPaletteSVG(doc)},
 	}

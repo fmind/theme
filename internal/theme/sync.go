@@ -25,7 +25,7 @@ type Config struct {
 	Audit AuditConfig   `json:"audit,omitzero"`
 }
 
-// FileMapping maps one embedded asset path to a repository-relative destination path.
+// FileMapping maps one embedded asset path, alias, or directory prefix to a relative destination.
 type FileMapping struct {
 	From string `json:"from"`
 	To   string `json:"to"`
@@ -61,7 +61,7 @@ type SyncReport struct {
 	Drifted   int          `json:"drifted"`
 }
 
-// ParseMappingFlag parses one `<from>=<to>` flag argument.
+// ParseMappingFlag parses one `<from>=<to>` flag argument (supports exact paths, aliases, and directories).
 func ParseMappingFlag(raw string) (FileMapping, error) {
 	from, to, ok := strings.Cut(raw, "=")
 	if !ok {
@@ -95,18 +95,23 @@ func cleanDestPath(raw string) (string, error) {
 	return cleaned, nil
 }
 
-// LoadConfig parses a strict theme.yaml file, rejecting unknown keys and YAML aliases.
+// LoadConfig parses a strict theme.yaml file (following caller-supplied symlinks),
+// rejecting unknown keys, YAML aliases, and escaping paths.
 func LoadConfig(cfgPath string) (*Config, error) {
 	absPath, err := filepath.Abs(cfgPath)
 	if err != nil {
 		return nil, err
 	}
-	root, err := os.OpenRoot(filepath.Dir(absPath))
+	resolved, err := filepath.EvalSymlinks(absPath)
+	if err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(filepath.Dir(resolved))
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = root.Close() }()
-	raw, err := root.ReadFile(filepath.Base(absPath))
+	raw, err := root.ReadFile(filepath.Base(resolved))
 	if err != nil {
 		return nil, err
 	}
@@ -195,6 +200,14 @@ func parseAuditConfig(node *yaml.Node) (AuditConfig, error) {
 			if err != nil {
 				return AuditConfig{}, err
 			}
+			for i, p := range list {
+				if filepath.IsAbs(p) || strings.HasPrefix(p, "/") || strings.HasPrefix(p, `\`) {
+					return AuditConfig{}, fmt.Errorf("audit.paths[%d]: path %q must be relative", i, p)
+				}
+				if _, err := cleanRelativeAuditPath(p); err != nil {
+					return AuditConfig{}, fmt.Errorf("audit.paths[%d]: %w", i, err)
+				}
+			}
 			out.Paths = list
 		case "ignore_hex":
 			list, err := parseScalarList(val, "audit.ignore_hex")
@@ -223,7 +236,7 @@ func parseScalarList(node *yaml.Node, label string) ([]string, error) {
 	return out, nil
 }
 
-// Sync verifies or atomically writes embedded assets into baseDir using os.OpenRoot.
+// Sync verifies or atomically writes embedded assets (files, aliases, or directories) into baseDir using os.OpenRoot.
 func Sync(baseDir string, mappings []FileMapping, opts SyncOptions) (*SyncReport, error) {
 	if len(mappings) == 0 {
 		return &SyncReport{Mode: syncMode(opts), Results: []FileResult{}}, nil
@@ -236,23 +249,30 @@ func Sync(baseDir string, mappings []FileMapping, opts SyncOptions) (*SyncReport
 	}
 	items := make([]resolved, 0, len(mappings))
 	for _, m := range mappings {
-		from, err := CleanAssetPath(m.From)
+		toBase, err := cleanDestPath(m.To)
 		if err != nil {
 			return nil, err
 		}
-		to, err := cleanDestPath(m.To)
+		srcBase, files, isDir, err := ExpandAssetFiles(m.From)
 		if err != nil {
 			return nil, err
 		}
-		if seenDst[to] {
-			return nil, fmt.Errorf("duplicate destination path %q", to)
+		for _, srcFile := range files {
+			dst := toBase
+			if isDir {
+				rel := strings.TrimPrefix(srcFile, srcBase+"/")
+				dst = path.Join(toBase, rel)
+			}
+			if seenDst[dst] {
+				return nil, fmt.Errorf("duplicate destination path %q", dst)
+			}
+			seenDst[dst] = true
+			data, err := ReadAsset(srcFile)
+			if err != nil {
+				return nil, err
+			}
+			items = append(items, resolved{from: srcFile, to: dst, data: data})
 		}
-		seenDst[to] = true
-		data, err := ReadAsset(from)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, resolved{from: from, to: to, data: data})
 	}
 
 	root, err := os.OpenRoot(baseDir)
@@ -349,6 +369,38 @@ func processSyncItem(root *os.Root, from, to string, want []byte, opts SyncOptio
 		status = "created"
 	}
 	return FileResult{From: from, To: to, Status: status, Diff: diffStr}, nil
+}
+
+// WriteFileAtomic atomically writes data to dst while refusing to overwrite symlinks or directories.
+func WriteFileAtomic(dst string, data []byte) error {
+	if strings.TrimSpace(dst) == "" || strings.ContainsRune(dst, 0) {
+		return fmt.Errorf("invalid output path %q", dst)
+	}
+	abs, err := filepath.Abs(dst)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(abs)
+	base := filepath.Base(abs)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	if info, statErr := root.Lstat(base); statErr == nil {
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("%s: refusing to overwrite symlink", dst)
+		}
+		if info.IsDir() {
+			return fmt.Errorf("%s: output path is a directory", dst)
+		}
+	} else if !errors.Is(statErr, fs.ErrNotExist) {
+		return fmt.Errorf("%s: %w", dst, statErr)
+	}
+	return atomicWriteInRoot(root, base, data, 0o644)
 }
 
 func formatContentDiff(actual, want []byte, exists bool) string {

@@ -18,7 +18,7 @@ import (
 	"github.com/urfave/cli/v3"
 	"golang.org/x/term"
 
-	theme "github.com/fmind/theme/v16"
+	"github.com/fmind/theme/v17/internal/theme"
 )
 
 const (
@@ -61,12 +61,14 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	var parsedJSON bool
 	cmd := buildRootCommand(stdin, stdout, stderr, version, &unknownCmd, &parsedJSON)
 	if len(args) >= 2 && !strings.HasPrefix(args[1], "-") && args[1] != "help" && args[1] != "completion" && cmd.Command(args[1]) == nil {
+		wantsJSON := slices.Contains(args[2:], "--json")
 		return handleExit(ctx, cliError{
 			code:     "usage_error",
 			exitCode: exitUsage,
 			msg:      "unknown command: " + args[1],
 			hint:     "Run `theme --help` to see available commands.",
-		}, stderr, false)
+			asJSON:   wantsJSON,
+		}, stderr, wantsJSON)
 	}
 	err := cmd.Run(ctx, args)
 	if err == nil && unknownCmd != "" {
@@ -209,7 +211,7 @@ func buildRootCommand(stdin io.Reader, stdout, stderr io.Writer, version string,
 			}
 			return cli.ShowAppHelp(c)
 		},
-		Description: "Examples:\n  theme list --json\n  theme show DESIGN.md\n  theme sync --file themes/tailwind/fmind.css=assets/fmind.css\n  theme check --diff\n  theme audit docs/assets/banner.svg\n  theme export --format tailwind\n\nExit codes:\n  0    Success\n  1    Operational error (drift, audit finding, lint failure, or I/O error)\n  2    CLI usage error (invalid flags, unknown command, or missing inputs)\n  130  Interrupted (SIGINT)\n  143  Terminated (SIGTERM)",
+		Description: "Examples:\n  theme list --json\n  theme show design\n  theme sync --file tailwind=assets/fmind.css\n  theme sync --file mermaid=docs/mermaid\n  theme check --diff\n  theme audit docs/assets/banner.svg\n  theme export --format css --prefix \"\"\n\nExit codes:\n  0    Success\n  1    Operational error (drift, audit finding, lint failure, or I/O error)\n  2    CLI usage error (invalid flags, unknown command, or missing inputs)\n  130  Interrupted (SIGINT)\n  143  Terminated (SIGTERM)",
 		Commands: []*cli.Command{
 			listCommand(stdout, version, parsedJSON),
 			showCommand(stdout),
@@ -224,20 +226,30 @@ func buildRootCommand(stdin io.Reader, stdout, stderr io.Writer, version string,
 
 func listCommand(stdout io.Writer, version string, parsedJSON *bool) *cli.Command {
 	return &cli.Command{
-		Name:  "list",
-		Usage: "List embedded design system assets and SHA-256 digests.",
+		Name:      "list",
+		Usage:     "List embedded design system assets and SHA-256 digests.",
+		ArgsUsage: "[prefix|alias]",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "json", Usage: "Emit machine-readable JSON on stdout."},
 		},
 		Action: func(_ context.Context, c *cli.Command) error {
 			asJSON := c.Bool("json")
 			*parsedJSON = asJSON
-			if c.Args().Len() > 0 {
-				return cliError{code: "usage_error", exitCode: exitUsage, msg: "list accepts no positional arguments", asJSON: asJSON}
+			if c.Args().Len() > 1 {
+				return cliError{code: "usage_error", exitCode: exitUsage, msg: "list accepts at most one prefix or alias", asJSON: asJSON}
 			}
-			assets, err := theme.ListAssets()
+			assets, err := theme.ListAssets(c.Args().First())
 			if err != nil {
-				return err
+				if errors.Is(err, theme.ErrAssetNotFound) {
+					return cliError{
+						code:     "not_found",
+						exitCode: exitFail,
+						msg:      err.Error(),
+						hint:     "Run `theme list` to see available embedded assets.",
+						asJSON:   asJSON,
+					}
+				}
+				return cliError{code: "usage_error", exitCode: exitUsage, msg: err.Error(), asJSON: asJSON}
 			}
 			if asJSON {
 				return writeJSON(stdout, struct {
@@ -263,14 +275,14 @@ func listCommand(stdout io.Writer, version string, parsedJSON *bool) *cli.Comman
 func showCommand(stdout io.Writer) *cli.Command {
 	return &cli.Command{
 		Name:      "show",
-		Usage:     "Print an embedded asset verbatim to stdout.",
-		ArgsUsage: "<asset-path>",
+		Usage:     "Print an embedded asset verbatim to stdout (accepts full path or short alias).",
+		ArgsUsage: "<asset|alias>",
 		Action: func(_ context.Context, c *cli.Command) error {
 			if c.Args().Len() != 1 {
 				return cliError{
 					code:     "usage_error",
 					exitCode: exitUsage,
-					msg:      "show requires exactly one asset path",
+					msg:      "show requires exactly one asset path or alias",
 					hint:     "Run `theme list` to see available embedded assets.",
 				}
 			}
@@ -292,23 +304,48 @@ func showCommand(stdout io.Writer) *cli.Command {
 	}
 }
 
-func resolveProjectConfig(baseDir, explicitCfg string) (*theme.Config, error) {
+func resolveConfigAndBaseDir(rawDir, explicitCfg string) (baseDir string, cfg *theme.Config, err error) {
 	if explicitCfg != "" {
-		cfgPath := explicitCfg
-		if !filepath.IsAbs(cfgPath) {
-			cfgPath = filepath.Join(baseDir, cfgPath)
+		if strings.ContainsRune(explicitCfg, 0) {
+			return "", nil, cliError{code: "usage_error", exitCode: exitUsage, msg: "config path contains NUL byte"}
 		}
-		return theme.LoadConfig(cfgPath)
+		var cfgPath string
+		if rawDir != "" {
+			baseDir, err = resolveBaseDir(rawDir)
+			if err != nil {
+				return "", nil, cliError{code: "usage_error", exitCode: exitUsage, msg: err.Error()}
+			}
+			cfgPath = explicitCfg
+			if !filepath.IsAbs(cfgPath) {
+				cfgPath = filepath.Join(baseDir, cfgPath)
+			}
+		} else {
+			cfgPath, err = filepath.Abs(explicitCfg)
+			if err != nil {
+				return "", nil, cliError{code: "usage_error", exitCode: exitUsage, msg: err.Error()}
+			}
+			baseDir = filepath.Dir(cfgPath)
+		}
+		cfg, err = theme.LoadConfig(cfgPath)
+		if err != nil {
+			return "", nil, cliError{code: "io_error", exitCode: exitFail, msg: err.Error()}
+		}
+		return baseDir, cfg, nil
+	}
+
+	baseDir, err = resolveBaseDir(rawDir)
+	if err != nil {
+		return "", nil, cliError{code: "usage_error", exitCode: exitUsage, msg: err.Error()}
 	}
 	defaultPath := filepath.Join(baseDir, theme.DefaultConfigName)
-	cfg, err := theme.LoadConfig(defaultPath)
+	cfg, err = theme.LoadConfig(defaultPath)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return &theme.Config{}, nil
+			return baseDir, &theme.Config{}, nil
 		}
-		return nil, err
+		return "", nil, cliError{code: "io_error", exitCode: exitFail, msg: err.Error()}
 	}
-	return cfg, nil
+	return baseDir, cfg, nil
 }
 
 func collectMappings(cfg *theme.Config, fileFlags []string) ([]theme.FileMapping, error) {
@@ -333,14 +370,22 @@ func resolveBaseDir(raw string) (string, error) {
 	return filepath.Abs(raw)
 }
 
+func withJSONError(err error, asJSON bool) error {
+	if cerr, ok := errors.AsType[cliError](err); ok {
+		cerr.asJSON = cerr.asJSON || asJSON
+		return cerr
+	}
+	return err
+}
+
 func syncCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *cli.Command {
 	return &cli.Command{
 		Name:  "sync",
-		Usage: "Copy embedded theme assets into repository destinations atomically.",
+		Usage: "Copy embedded theme assets (files, aliases, or directories) into destinations atomically.",
 		Flags: []cli.Flag{
-			&cli.StringSliceFlag{Name: "file", Usage: "Asset mapping `<from>=<to>` (repeatable)."},
+			&cli.StringSliceFlag{Name: "file", Usage: "Asset mapping `<asset|alias|dir>=<dest>` (repeatable)."},
 			&cli.StringFlag{Name: "config", Usage: "Path to theme.yaml manifest."},
-			&cli.StringFlag{Name: "dir", Aliases: []string{"C"}, Usage: "Base directory for destination paths (defaults to CWD)."},
+			&cli.StringFlag{Name: "dir", Aliases: []string{"C"}, Usage: "Base directory for destination paths (defaults to config dir or CWD)."},
 			&cli.BoolFlag{Name: "dry-run", Aliases: []string{"n"}, Usage: "Report planned changes without writing files."},
 			&cli.BoolFlag{Name: "diff", Usage: "Include line diffs for modified text files."},
 			&cli.BoolFlag{Name: "json", Usage: "Emit machine-readable JSON on stdout."},
@@ -351,13 +396,9 @@ func syncCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *cl
 			if c.Args().Len() > 0 {
 				return cliError{code: "usage_error", exitCode: exitUsage, msg: "sync accepts no positional arguments", asJSON: asJSON}
 			}
-			baseDir, err := resolveBaseDir(c.String("dir"))
+			baseDir, cfg, err := resolveConfigAndBaseDir(c.String("dir"), c.String("config"))
 			if err != nil {
-				return cliError{code: "usage_error", exitCode: exitUsage, msg: err.Error(), asJSON: asJSON}
-			}
-			cfg, err := resolveProjectConfig(baseDir, c.String("config"))
-			if err != nil {
-				return cliError{code: "io_error", exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
+				return withJSONError(err, asJSON)
 			}
 			mappings, err := collectMappings(cfg, c.StringSlice("file"))
 			if err != nil {
@@ -411,11 +452,11 @@ func checkCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 		Name:  "check",
 		Usage: "Verify synced files match embedded assets and run configured palette audits without writing.",
 		Flags: []cli.Flag{
-			&cli.StringSliceFlag{Name: "file", Usage: "Asset mapping `<from>=<to>` (repeatable)."},
+			&cli.StringSliceFlag{Name: "file", Usage: "Asset mapping `<asset|alias|dir>=<dest>` (repeatable)."},
 			&cli.StringSliceFlag{Name: "audit", Usage: "Additional file or directory path to palette-audit (repeatable)."},
 			&cli.StringSliceFlag{Name: "ignore-hex", Usage: "Additional allowed #rrggbb hex color during audit (repeatable)."},
 			&cli.StringFlag{Name: "config", Usage: "Path to theme.yaml manifest."},
-			&cli.StringFlag{Name: "dir", Aliases: []string{"C"}, Usage: "Base directory for relative paths (defaults to CWD)."},
+			&cli.StringFlag{Name: "dir", Aliases: []string{"C"}, Usage: "Base directory for relative paths (defaults to config dir or CWD)."},
 			&cli.BoolFlag{Name: "diff", Usage: "Include line diffs for drifted text files."},
 			&cli.BoolFlag{Name: "json", Usage: "Emit machine-readable JSON on stdout."},
 		},
@@ -425,19 +466,16 @@ func checkCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 			if c.Args().Len() > 0 {
 				return cliError{code: "usage_error", exitCode: exitUsage, msg: "check accepts no positional arguments", asJSON: asJSON}
 			}
-			baseDir, err := resolveBaseDir(c.String("dir"))
+			baseDir, cfg, err := resolveConfigAndBaseDir(c.String("dir"), c.String("config"))
 			if err != nil {
-				return cliError{code: "usage_error", exitCode: exitUsage, msg: err.Error(), asJSON: asJSON}
-			}
-			cfg, err := resolveProjectConfig(baseDir, c.String("config"))
-			if err != nil {
-				return cliError{code: "io_error", exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
+				return withJSONError(err, asJSON)
 			}
 			mappings, err := collectMappings(cfg, c.StringSlice("file"))
 			if err != nil {
 				return cliError{code: "usage_error", exitCode: exitUsage, msg: err.Error(), asJSON: asJSON}
 			}
-			auditPaths := append(slices.Clone(cfg.Audit.Paths), c.StringSlice("audit")...)
+			cliAuditPaths := c.StringSlice("audit")
+			auditPaths := append(slices.Clone(cfg.Audit.Paths), cliAuditPaths...)
 			ignoreHex := append(slices.Clone(cfg.Audit.IgnoreHex), c.StringSlice("ignore-hex")...)
 			if len(mappings) == 0 && len(auditPaths) == 0 {
 				return cliError{
@@ -459,7 +497,10 @@ func checkCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 				}
 				return cliError{code: code, exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
 			}
-			auditRep, err := theme.Audit(baseDir, auditPaths, theme.AuditOptions{IgnoreHex: ignoreHex})
+			auditRep, err := theme.Audit(baseDir, auditPaths, theme.AuditOptions{
+				IgnoreHex:     ignoreHex,
+				AllowAbsolute: len(cliAuditPaths) > 0,
+			})
 			if err != nil {
 				return cliError{code: "runtime_error", exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
 			}
@@ -517,26 +558,24 @@ func checkCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 func auditCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *cli.Command {
 	return &cli.Command{
 		Name:      "audit",
-		Usage:     "Audit files or directories against the 23 canonical Fmind colors and SVG XML rules.",
+		Usage:     "Audit files or directories against the 23 canonical Fmind colors, CSS guardrails, and SVG XML rules.",
 		ArgsUsage: "[path...]",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "config", Usage: "Path to theme.yaml manifest."},
-			&cli.StringFlag{Name: "dir", Aliases: []string{"C"}, Usage: "Base directory for relative paths (defaults to CWD)."},
+			&cli.StringFlag{Name: "dir", Aliases: []string{"C"}, Usage: "Base directory for relative paths (defaults to config dir or CWD)."},
 			&cli.StringSliceFlag{Name: "ignore-hex", Usage: "Additional allowed #rrggbb hex color (repeatable)."},
 			&cli.BoolFlag{Name: "json", Usage: "Emit machine-readable JSON on stdout."},
 		},
 		Action: func(_ context.Context, c *cli.Command) error {
 			asJSON := c.Bool("json")
 			*parsedJSON = asJSON
-			baseDir, err := resolveBaseDir(c.String("dir"))
+			baseDir, cfg, err := resolveConfigAndBaseDir(c.String("dir"), c.String("config"))
 			if err != nil {
-				return cliError{code: "usage_error", exitCode: exitUsage, msg: err.Error(), asJSON: asJSON}
+				return withJSONError(err, asJSON)
 			}
-			cfg, err := resolveProjectConfig(baseDir, c.String("config"))
-			if err != nil {
-				return cliError{code: "io_error", exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
-			}
-			paths := c.Args().Slice()
+			cliPaths := c.Args().Slice()
+			paths := cliPaths
+			allowAbs := len(cliPaths) > 0
 			if len(paths) == 0 {
 				paths = cfg.Audit.Paths
 			}
@@ -550,7 +589,10 @@ func auditCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 				}
 			}
 			ignoreHex := append(slices.Clone(cfg.Audit.IgnoreHex), c.StringSlice("ignore-hex")...)
-			report, err := theme.Audit(baseDir, paths, theme.AuditOptions{IgnoreHex: ignoreHex})
+			report, err := theme.Audit(baseDir, paths, theme.AuditOptions{
+				IgnoreHex:     ignoreHex,
+				AllowAbsolute: allowAbs,
+			})
 			if err != nil {
 				return cliError{code: "runtime_error", exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
 			}
@@ -601,12 +643,29 @@ func exportCommand(stdin io.Reader, stdout io.Writer) *cli.Command {
 		Usage: "Export DESIGN.md tokens as CSS custom properties, Tailwind v4 @theme, or JSON.",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "from", Usage: "Path to DESIGN.md (or '-' for stdin; defaults to embedded DESIGN.md)."},
-			&cli.StringFlag{Name: "format", Required: true, Usage: "Output format: css, tailwind, or json."},
-			&cli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Write output to path instead of stdout."},
+			&cli.StringFlag{Name: "format", Usage: "Output format: css, tailwind, or json (required)."},
+			&cli.StringFlag{Name: "prefix", Value: theme.DefaultCSSPrefix, Usage: "CSS custom-property prefix for --format css (pass \"\" for unprefixed tokens)."},
+			&cli.StringFlag{Name: "output", Aliases: []string{"o"}, Usage: "Write output atomically to path instead of stdout."},
 		},
 		Action: func(_ context.Context, c *cli.Command) error {
 			if c.Args().Len() > 0 {
 				return cliError{code: "usage_error", exitCode: exitUsage, msg: "export accepts no positional arguments"}
+			}
+			format := strings.ToLower(strings.TrimSpace(c.String("format")))
+			if format == "" {
+				return cliError{
+					code:     "usage_error",
+					exitCode: exitUsage,
+					msg:      "missing required flag --format (expected css, tailwind, or json)",
+					hint:     "Run `theme export --help` for usage.",
+				}
+			}
+			if c.IsSet("prefix") && format != "css" {
+				return cliError{
+					code:     "usage_error",
+					exitCode: exitUsage,
+					msg:      "--prefix is only supported with --format css",
+				}
 			}
 			var (
 				doc *theme.Spec
@@ -639,9 +698,13 @@ func exportCommand(stdin io.Reader, stdout io.Writer) *cli.Command {
 			}
 
 			var out []byte
-			switch strings.ToLower(strings.TrimSpace(c.String("format"))) {
+			switch format {
 			case "css":
-				out = []byte(theme.ExportCSS(doc))
+				cssStr, cerr := theme.ExportCSS(doc, c.String("prefix"))
+				if cerr != nil {
+					return cliError{code: "usage_error", exitCode: exitUsage, msg: cerr.Error()}
+				}
+				out = []byte(cssStr)
 			case "tailwind":
 				out = []byte(theme.ExportTailwind(doc))
 			case "json":
@@ -661,7 +724,7 @@ func exportCommand(stdin io.Reader, stdout io.Writer) *cli.Command {
 				_, err = stdout.Write(out)
 				return err
 			}
-			if err := writeLocalFile(dst, out); err != nil {
+			if err := theme.WriteFileAtomic(dst, out); err != nil {
 				return cliError{code: "io_error", exitCode: exitFail, msg: err.Error()}
 			}
 			return nil
@@ -674,35 +737,23 @@ func readLocalFile(p string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	root, err := os.OpenRoot(filepath.Dir(abs))
+	resolved, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(filepath.Dir(resolved))
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = root.Close() }()
-	return root.ReadFile(filepath.Base(abs))
-}
-
-func writeLocalFile(p string, data []byte) error {
-	abs, err := filepath.Abs(p)
-	if err != nil {
-		return err
-	}
-	dir := filepath.Dir(abs)
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = root.Close() }()
-	return root.WriteFile(filepath.Base(abs), data, 0o644)
+	return root.ReadFile(filepath.Base(resolved))
 }
 
 func generateCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *cli.Command {
 	return &cli.Command{
-		Name:  "generate",
-		Usage: "Validate local DESIGN.md and verify or regenerate fmind/theme repository outputs.",
+		Name:   "generate",
+		Hidden: true,
+		Usage:  "Validate local DESIGN.md and verify or regenerate fmind/theme repository outputs.",
 		Flags: []cli.Flag{
 			&cli.BoolFlag{Name: "write", Usage: "Regenerate derived CSS, Tailwind, and palette SVG files in place."},
 			&cli.BoolFlag{Name: "json", Usage: "Emit machine-readable JSON on stdout."},

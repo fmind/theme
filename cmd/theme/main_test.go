@@ -19,7 +19,7 @@ func buildThemeBinary(t *testing.T) string {
 		name += ".exe"
 	}
 	bin := filepath.Join(t.TempDir(), name)
-	cmd := exec.CommandContext(t.Context(), "go", "build", "-ldflags=-X main.version=16.0.0-test", "-o", bin, ".")
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-ldflags=-X main.version=17.0.0-test", "-o", bin, ".")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("build theme binary: %v\n%s", err, out)
 	}
@@ -56,7 +56,7 @@ func TestBinaryCLI(t *testing.T) {
 	// --version and -V
 	for _, flag := range []string{"--version", "-V"} {
 		code, out, errOut := runBin(t, bin, "", "", flag)
-		if code != 0 || strings.TrimSpace(out) != "theme version 16.0.0-test" {
+		if code != 0 || strings.TrimSpace(out) != "theme version 17.0.0-test" {
 			t.Errorf("%s = (%d, %q, %q)", flag, code, out, errOut)
 		}
 	}
@@ -71,6 +71,7 @@ func TestBinaryCLI(t *testing.T) {
 		{"bogus"},
 		{"bogus", "--help"},
 		{"sync", "--bogus"},
+		{"export"},
 		{"export", "--format", "invalid"},
 	} {
 		if code, _, _ := runBin(t, bin, "", "", args...); code != 2 {
@@ -87,7 +88,7 @@ func TestBinaryCLI(t *testing.T) {
 		Version string `json:"version"`
 		Count   int    `json:"count"`
 	}
-	if err := json.Unmarshal([]byte(out), &listRes); err != nil || listRes.Version != "16.0.0-test" || listRes.Count < 25 {
+	if err := json.Unmarshal([]byte(out), &listRes); err != nil || listRes.Version != "17.0.0-test" || listRes.Count < 25 {
 		t.Fatalf("unexpected list --json: %v %+v", err, listRes)
 	}
 
