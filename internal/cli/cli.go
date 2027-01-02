@@ -211,7 +211,7 @@ func buildRootCommand(stdin io.Reader, stdout, stderr io.Writer, version string,
 			}
 			return cli.ShowAppHelp(c)
 		},
-		Description: "Examples:\n  theme list --json\n  theme show design\n  theme sync --file tailwind=assets/fmind.css\n  theme sync --file mermaid=docs/mermaid\n  theme check --diff\n  theme audit docs/assets/banner.svg\n  theme export --format css --prefix \"\"\n\nExit codes:\n  0    Success\n  1    Operational error (drift, audit finding, lint failure, or I/O error)\n  2    CLI usage error (invalid flags, unknown command, or missing inputs)\n  130  Interrupted (SIGINT)\n  143  Terminated (SIGTERM)",
+		Description: "Examples:\n  theme list --json\n  theme show design\n  theme sync --file tailwind=assets/fmind.css\n  theme sync --file mermaid=docs/mermaid\n  theme check --diff\n  theme audit --banner .github/assets/banner.svg\n  theme export --format css --prefix \"\"\n\nExit codes:\n  0    Success\n  1    Operational error (drift, audit finding, lint failure, or I/O error)\n  2    CLI usage error (invalid flags, unknown command, or missing inputs)\n  130  Interrupted (SIGINT)\n  143  Terminated (SIGTERM)",
 		Commands: []*cli.Command{
 			listCommand(stdout, version, parsedJSON),
 			showCommand(stdout),
@@ -454,6 +454,7 @@ func checkCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 		Flags: []cli.Flag{
 			&cli.StringSliceFlag{Name: "file", Usage: "Asset mapping `<asset|alias|dir>=<dest>` (repeatable)."},
 			&cli.StringSliceFlag{Name: "audit", Usage: "Additional file or directory path to palette-audit (repeatable)."},
+			&cli.StringSliceFlag{Name: "banner", Usage: "Additional SVG banner path to lint for dimensions, frame, and palette (repeatable)."},
 			&cli.StringSliceFlag{Name: "ignore-hex", Usage: "Additional allowed #rrggbb hex color during audit (repeatable)."},
 			&cli.StringFlag{Name: "config", Usage: "Path to theme.yaml manifest."},
 			&cli.StringFlag{Name: "dir", Aliases: []string{"C"}, Usage: "Base directory for relative paths (defaults to config dir or CWD)."},
@@ -476,13 +477,15 @@ func checkCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 			}
 			cliAuditPaths := c.StringSlice("audit")
 			auditPaths := append(slices.Clone(cfg.Audit.Paths), cliAuditPaths...)
+			cliBannerPaths := c.StringSlice("banner")
+			bannerPaths := append(slices.Clone(cfg.Audit.Banners), cliBannerPaths...)
 			ignoreHex := append(slices.Clone(cfg.Audit.IgnoreHex), c.StringSlice("ignore-hex")...)
-			if len(mappings) == 0 && len(auditPaths) == 0 {
+			if len(mappings) == 0 && len(auditPaths) == 0 && len(bannerPaths) == 0 {
 				return cliError{
 					code:     "usage_error",
 					exitCode: exitUsage,
 					msg:      "nothing to check",
-					hint:     "Pass --file <asset>=<dest>, --audit <path>, or create theme.yaml.",
+					hint:     "Pass --file <asset>=<dest>, --audit <path>, --banner <svg>, or create theme.yaml.",
 					asJSON:   asJSON,
 				}
 			}
@@ -503,6 +506,18 @@ func checkCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 			})
 			if err != nil {
 				return cliError{code: "runtime_error", exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
+			}
+			if len(bannerPaths) > 0 {
+				bannerRep, berr := theme.Audit(baseDir, bannerPaths, theme.AuditOptions{
+					IgnoreHex:     ignoreHex,
+					AllowAbsolute: len(cliBannerPaths) > 0,
+					Banner:        true,
+				})
+				if berr != nil {
+					return cliError{code: "runtime_error", exitCode: exitFail, msg: berr.Error(), asJSON: asJSON}
+				}
+				auditRep.CheckedFiles += bannerRep.CheckedFiles
+				auditRep.Findings = append(auditRep.Findings, bannerRep.Findings...)
 			}
 			ok := syncRep.Drifted == 0 && len(auditRep.Findings) == 0
 			if asJSON {
@@ -561,6 +576,7 @@ func auditCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 		Usage:     "Audit files or directories against the 23 canonical Fmind colors, CSS guardrails, and SVG XML rules.",
 		ArgsUsage: "[path...]",
 		Flags: []cli.Flag{
+			&cli.BoolFlag{Name: "banner", Usage: "Enforce canonical README SVG banner dimensions, transparent canvas, rounded card, and outlined text."},
 			&cli.StringFlag{Name: "config", Usage: "Path to theme.yaml manifest."},
 			&cli.StringFlag{Name: "dir", Aliases: []string{"C"}, Usage: "Base directory for relative paths (defaults to config dir or CWD)."},
 			&cli.StringSliceFlag{Name: "ignore-hex", Usage: "Additional allowed #rrggbb hex color (repeatable)."},
@@ -569,6 +585,7 @@ func auditCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 		Action: func(_ context.Context, c *cli.Command) error {
 			asJSON := c.Bool("json")
 			*parsedJSON = asJSON
+			bannerMode := c.Bool("banner")
 			baseDir, cfg, err := resolveConfigAndBaseDir(c.String("dir"), c.String("config"))
 			if err != nil {
 				return withJSONError(err, asJSON)
@@ -577,14 +594,18 @@ func auditCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 			paths := cliPaths
 			allowAbs := len(cliPaths) > 0
 			if len(paths) == 0 {
-				paths = cfg.Audit.Paths
+				if bannerMode {
+					paths = cfg.Audit.Banners
+				} else {
+					paths = cfg.Audit.Paths
+				}
 			}
 			if len(paths) == 0 {
 				return cliError{
 					code:     "usage_error",
 					exitCode: exitUsage,
 					msg:      "no audit paths provided",
-					hint:     "Pass file or directory paths, or configure audit.paths in theme.yaml.",
+					hint:     "Pass file or directory paths, or configure audit.paths (or audit.banners) in theme.yaml.",
 					asJSON:   asJSON,
 				}
 			}
@@ -592,6 +613,7 @@ func auditCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 			report, err := theme.Audit(baseDir, paths, theme.AuditOptions{
 				IgnoreHex:     ignoreHex,
 				AllowAbsolute: allowAbs,
+				Banner:        bannerMode,
 			})
 			if err != nil {
 				return cliError{code: "runtime_error", exitCode: exitFail, msg: err.Error(), asJSON: asJSON}

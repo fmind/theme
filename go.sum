@@ -1,3 +1,5 @@
+github.com/fmind/go-claims v0.11.0 h1:GKeyXb8h1lbz0W9llcWYA91tCkPogrwmMPMe0kk8aN4=
+github.com/fmind/go-claims v0.11.0/go.mod h1:VG7UH2XfwP+hvmrBN4vG7hMrLwV4yAczI9OoTcIiqdY=
 github.com/pelletier/go-toml/v2 v2.4.3 h1:GTRvJQutkOSftxIFD5xw9aepkYNuPWmVJpffdDPYVpY=
 github.com/pelletier/go-toml/v2 v2.4.3/go.mod h1:2gIqNv+qfxSVS7cM2xJQKtLSTLUE9V8t9Stt+h56mCY=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=

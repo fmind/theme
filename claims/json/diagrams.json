@@ -1,0 +1,112 @@
+{
+  "groups": [
+    {
+      "kinds": [
+        "packages"
+      ],
+      "packages": [
+        {
+          "direct_edges": [
+            {
+              "from": "cmd/theme",
+              "to": "internal/cli"
+            },
+            {
+              "from": "internal/cli",
+              "to": "internal/theme"
+            },
+            {
+              "from": "internal/theme",
+              "to": "."
+            },
+            {
+              "from": "internal/theme",
+              "to": "palette"
+            }
+          ],
+          "external_deps": [
+            {
+              "from": "internal/cli",
+              "to": "github.com/urfave/cli/v3"
+            },
+            {
+              "from": "internal/cli",
+              "to": "golang.org/x/term"
+            },
+            {
+              "from": "internal/theme",
+              "to": "go.yaml.in/yaml/v4"
+            }
+          ],
+          "packages": [
+            {
+              "description": "Command theme embeds, syncs, audits, and exports Fmind design system assets.",
+              "layer": 4,
+              "layer_name": "CLI Entrypoint",
+              "path": "cmd/theme"
+            },
+            {
+              "description": "Package cli implements the urfave/cli/v3 command-line interface for theme.",
+              "layer": 3,
+              "layer_name": "CLI Adapter",
+              "path": "internal/cli"
+            },
+            {
+              "description": "Package theme implements embedded asset resolution, DESIGN.md linting and export, atomic repository sync, palette auditing, and repository generation for the theme CLI.",
+              "layer": 2,
+              "layer_name": "Theme Engine",
+              "path": "internal/theme"
+            },
+            {
+              "description": "Package theme embeds the Fmind design system, native theme ports, and canonical brand assets shipped inside the theme CLI binary.",
+              "layer": 1,
+              "layer_name": "Embedded Assets",
+              "path": "."
+            },
+            {
+              "description": "Package palette provides the 23 canonical Fmind light-theme hex colors, semantic chart order, terminal ANSI slot mappings, and WCAG 2.1 contrast math.",
+              "layer": 0,
+              "layer_name": "Public Palette",
+              "path": "palette"
+            }
+          ],
+          "policies": [
+            "forbid external in palette",
+            "strict acyclic layers"
+          ],
+          "provenance": [
+            {
+              "claim_id": "ARCH-LAYERS",
+              "module_slug": "architecture",
+              "source": {
+                "path": "claim_architecture_test.go"
+              }
+            }
+          ],
+          "reduced_edges": [
+            {
+              "from": "cmd/theme",
+              "to": "internal/cli"
+            },
+            {
+              "from": "internal/cli",
+              "to": "internal/theme"
+            },
+            {
+              "from": "internal/theme",
+              "to": "."
+            },
+            {
+              "from": "internal/theme",
+              "to": "palette"
+            }
+          ],
+          "title": "Package Architecture"
+        }
+      ],
+      "slug": "packages",
+      "title": "Packages"
+    }
+  ],
+  "schema_version": 5
+}

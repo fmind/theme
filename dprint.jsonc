@@ -4,6 +4,8 @@
   "lineWidth": 120,
   "excludes": [
     "**/*-lock.json",
+    "**/claims/**",
+    "!**/claims/CONTEXT.md",
     "themes/**"
   ],
   "markdown": {

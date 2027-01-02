@@ -23,6 +23,7 @@ import (
 type AuditOptions struct {
 	IgnoreHex     []string
 	AllowAbsolute bool
+	Banner        bool
 }
 
 // AuditFinding reports one palette, CSS guardrail, or XML validation failure.
@@ -182,6 +183,16 @@ func Audit(baseDir string, paths []string, opts AuditOptions) (*AuditReport, err
 				})
 				continue
 			}
+			if opts.Banner {
+				report.Findings = append(report.Findings, AuditBannerSVG(target.displayPath, data)...)
+			}
+		} else if opts.Banner {
+			report.Findings = append(report.Findings, AuditFinding{
+				Path:   target.displayPath,
+				Value:  path.Ext(target.relPath),
+				Reason: "banner audit requires an .svg file",
+			})
+			continue
 		}
 		report.Findings = append(report.Findings, AuditText(target.displayPath, string(data), colors)...)
 	}

@@ -1,0 +1,67 @@
+{
+  "claims": [
+    {
+      "cases": [
+        {
+          "params": {},
+          "reason": null,
+          "records": [],
+          "status": "implemented",
+          "steps": [
+            {
+              "status": "passed",
+              "title": "accept: lists embedded assets and shows DESIGN.md"
+            },
+            {
+              "status": "passed",
+              "title": "accept: syncs and checks an embedded asset inside an isolated repo"
+            },
+            {
+              "status": "passed",
+              "title": "accept: passes canonical SVG banner with audit --banner"
+            },
+            {
+              "status": "passed",
+              "title": "reject: rejects SVG banner containing <text> or wrong dimensions"
+            },
+            {
+              "status": "passed",
+              "title": "reject: rejects unknown export format with usage exit code 2"
+            }
+          ]
+        }
+      ],
+      "declared_status": "implemented",
+      "id": "CLI-SYNC-AUDIT",
+      "id_explicit": true,
+      "qualname": "TestCLISyncAndAuditContracts",
+      "requires": [
+        "PALETTE-TOKENS"
+      ],
+      "section": null,
+      "source": {
+        "path": "claim_cli_test.go"
+      },
+      "status": "implemented",
+      "summary": "`theme sync` copies embedded assets atomically, `theme check` detects drifted files and banner issues, `theme audit --banner` enforces canonical SVG banners, and `theme export` renders deterministic CSS/JSON.",
+      "tags": [
+        "audit",
+        "banner",
+        "cli",
+        "sync"
+      ],
+      "title": "CLI syncs embedded assets, verifies drift, and audits palettes and banners"
+    }
+  ],
+  "counts": {
+    "broken": 0,
+    "implemented": 1,
+    "skipped": 0,
+    "todo": 0,
+    "total": 1
+  },
+  "description": "Static theme CLI contracts for listing, syncing, checking, auditing, banner linting, and exporting.",
+  "schema_version": 5,
+  "slug": "cli",
+  "title": "CLI"
+}

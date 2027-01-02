@@ -23,17 +23,17 @@ theme list
 theme show design
 theme sync --file tailwind=assets/fmind.css
 theme sync --file mermaid=docs/mermaid
-theme check --file vhs=docs/assets/theme.tape --audit docs/assets/banner.svg
+theme check --file vhs=.github/assets/theme.tape --banner .github/assets/banner.svg
 ```
 
 ### 2. Audit palette and CSS rules
 
-- Run `theme audit` on CSS, SVG, HTML, and VHS tape files to reject off-palette hex colors and banned CSS patterns.
+- Run `theme audit` on CSS, SVG, HTML, and VHS tape files to reject off-palette hex colors and banned CSS patterns, adding `--banner` (or `audit.banners:` in `theme.yaml`) to enforce canonical README banner SVGs.
 - Exempt an intentional third-party brand color on a single line with a `theme:ignore` comment rather than disabling audits.
 
 ```bash
-theme audit docs/assets/banner.svg assets/styles.css
-theme audit --json docs/assets/banner.svg
+theme audit .github/assets/banner.svg assets/styles.css
+theme audit --banner .github/assets/banner.svg
 ```
 
 ### 3. Export tokens or use Go palette directly

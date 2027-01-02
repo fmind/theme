@@ -1,0 +1,45 @@
+{
+  "claims": [
+    {
+      "cases": [
+        {
+          "params": {},
+          "reason": null,
+          "records": [],
+          "status": "implemented",
+          "steps": [
+            {
+              "status": "passed",
+              "title": "packages: Package Architecture"
+            }
+          ]
+        }
+      ],
+      "declared_status": "implemented",
+      "id": "ARCH-LAYERS",
+      "id_explicit": true,
+      "qualname": "TestArchPackageLayers",
+      "section": null,
+      "source": {
+        "path": "claim_architecture_test.go"
+      },
+      "status": "implemented",
+      "summary": "Production packages flow strictly downward from `cmd/theme` through `internal/cli` and `internal/theme` to `palette` and root `embed.go`, keeping `palette` free of external dependencies.",
+      "tags": [
+        "architecture"
+      ],
+      "title": "Packages follow a strict one-way layer DAG"
+    }
+  ],
+  "counts": {
+    "broken": 0,
+    "implemented": 1,
+    "skipped": 0,
+    "todo": 0,
+    "total": 1
+  },
+  "description": "Strict one-way package layers keeping palette stdlib-only and embeds minimal.",
+  "schema_version": 5,
+  "slug": "architecture",
+  "title": "Architecture"
+}

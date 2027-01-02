@@ -1,0 +1,58 @@
+{
+  "claims": [
+    {
+      "cases": [
+        {
+          "params": {},
+          "reason": null,
+          "records": [],
+          "status": "implemented",
+          "steps": [
+            {
+              "status": "passed",
+              "title": "accept: exposes 23 unique canonical tokens with lookup parity"
+            },
+            {
+              "status": "passed",
+              "title": "accept: maps all 16 ANSI slots and chart series strictly to canonical colors"
+            },
+            {
+              "status": "passed",
+              "title": "accept: computes WCAG 2.1 contrast for foreground on canvas above AAA"
+            },
+            {
+              "status": "passed",
+              "title": "reject: rejects malformed hex values in Contrast"
+            }
+          ]
+        }
+      ],
+      "declared_status": "implemented",
+      "id": "PALETTE-TOKENS",
+      "id_explicit": true,
+      "qualname": "TestPaletteContracts",
+      "section": null,
+      "source": {
+        "path": "claim_palette_test.go"
+      },
+      "status": "implemented",
+      "summary": "`palette` exposes exactly 23 canonical tokens matching `DESIGN.md`, deterministic ANSI and chart series slices, and fail-closed WCAG contrast math.",
+      "tags": [
+        "api",
+        "palette"
+      ],
+      "title": "Palette exposes 23 canonical colors, 16 ANSI slots, and WCAG contrast"
+    }
+  ],
+  "counts": {
+    "broken": 0,
+    "implemented": 1,
+    "skipped": 0,
+    "todo": 0,
+    "total": 1
+  },
+  "description": "Public zero-dependency palette tokens, ANSI slots, and WCAG 2.1 contrast math.",
+  "schema_version": 5,
+  "slug": "palette",
+  "title": "Palette"
+}

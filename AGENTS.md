@@ -1,25 +1,28 @@
 # AGENTS.md
 
-`fmind/theme` provides the Fmind light-only design system, native theme ports under `themes/`, static brand assets, the zero-dependency `palette` package, and the `theme` CLI (`github.com/fmind/theme/v17`).
+`fmind/theme` provides the Fmind light-only design system, native theme ports, brand assets, zero-dependency `palette` package, and static `theme` CLI.
 
-## Invariants
+Code holds details and `claims/` holds intent, so read [claims/README.md](claims/README.md) and [claims/CONTEXT.md](claims/CONTEXT.md) alongside [DESIGN.md](DESIGN.md) before editing.
 
-- **Fixed palette**: Never change the 23 canonical hex colors in [DESIGN.md](DESIGN.md) or [palette/palette.go](palette/palette.go) without explicit approval. Sync external consumers (`fmind/www` `tests/portfolio.spec.cjs`) when approved.
-- **Generated assets**: Edit tokens in [DESIGN.md](DESIGN.md) and run `mise run generate` instead of editing `themes/css/fmind.css`, `themes/tailwind/fmind.css`, or `screenshots/palette.svg`.
-- **Lean public API**: Keep [palette/](palette/palette.go) stdlib-only with zero embeds, keep root [embed.go](embed.go) (`DESIGN.md`, `LICENSE`, `themes/**`, `artworks/logo.png`, `banners/youtube.png`) minimal, keep CLI and engine internals under `internal/`, and follow Go Semantic Import Versioning (`/v17`) on major tags.
-- **Native ports and pins**: Ship zero-dependency configs under `themes/`. Downstream repos pin `github:fmind/theme` and `fmind/dot` pins paths and checksums, so treat renames or removals as breaking major changes.
-- **Offline gates**: Keep `check`, `test`, `build`, and `all` offline. Reserve network audits for `mise run secure`.
-- **Static assets**: Keep `artworks/`, `banners/`, `screenshots/`, and `wallpapers/` static and preserve `artworks/OFL.txt`.
+## Principles
+
+- **Fixed palette**: Never alter the 23 canonical hex colors in the design spec or palette package without explicit approval, syncing external consumers when approved.
+- **Generated assets**: Edit tokens in the design spec and regenerate CSS, Tailwind, and palette SVG outputs instead of patching generated files.
+- **Lean public API**: Keep the public palette package stdlib-only with zero embeds, keep root embeds minimal, and follow Go Semantic Import Versioning on major tags.
+- **Stable native ports**: Ship zero-dependency tool configs and treat path renames or removals as breaking major changes for pinned downstream consumers.
+- **Offline gates**: Keep check, test, build, and all offline, reserving network audits for the security task.
+- **Static brand assets**: Preserve static artworks, banners, screenshots, wallpapers, and font licenses unchanged.
 
 ## Commands
 
-- **Offline gate**: `mise run all` (checks, tests, and build).
-- **Regenerate**: `mise run generate` (CSS, Tailwind, and `screenshots/palette.svg` from [DESIGN.md](DESIGN.md)).
+- **Offline gate**: `mise run all` (checks, tests, claims check, and build).
+- **Regenerate**: `mise run generate` (CSS, Tailwind, and palette SVG) and `mise run claims` (living specs under `claims/`).
 - **Format**: `mise run format` (Go sources, docs, and config files).
 - **Online audit**: `mise run secure` (vulnerabilities, workflows, and external links).
 
-## Where to Look
+## Layout
 
-- **[DESIGN.md](DESIGN.md)**: Tokens, typography, shadows, components, contrast, and usage rules.
-- **[README.md](README.md)**: User-facing CLI guide, catalog (`### Themes`), palette (`### Palette`), brand assets, and terminal delegation.
-- **Workflows**: Use [theme-port](.agents/skills/theme-port/SKILL.md) for port changes and [theme-release](.agents/skills/theme-release/SKILL.md) for releases.
+- **Specs and design**: [DESIGN.md](DESIGN.md), [claims/README.md](claims/README.md), [claims/CONTEXT.md](claims/CONTEXT.md), and root `claim_*_test.go`.
+- **Go packages**: `palette/` (stdlib-only public API), root `embed.go`, `cmd/theme/` (CLI), and `internal/{cli,theme}/`.
+- **Ports and assets**: `themes/`, `artworks/`, `banners/`, `screenshots/`, `wallpapers/`, and `skills/theme/SKILL.md`.
+- **Docs and workflows**: [README.md](README.md), [theme-port](.agents/skills/theme-port/SKILL.md), and [theme-release](.agents/skills/theme-release/SKILL.md).

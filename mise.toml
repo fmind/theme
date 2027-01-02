@@ -80,6 +80,11 @@ run = [
 description = "Remove build artifacts and temporary coverage files"
 run = "rm -rf .cache dist tmp coverage.out"
 
+[tasks.claims]
+description = "Regenerate living specs and diagrams under claims/"
+env.TZ = "UTC"
+run = "go tool go-claims generate -race ./..."
+
 [tasks.format]
 description = "Format Go sources, docs, and config files"
 run = [
@@ -113,9 +118,9 @@ run = [
 ]
 
 [tasks.test]
-description = "Run the offline test suite with the race detector"
+description = "Run the offline test suite and verify claims/ drift with the race detector"
 env.TZ = "UTC"
-run = "go test -race -count=1 -shuffle=on -cover ./..."
+run = "go tool go-claims check -race ./... -- -shuffle=on -cover"
 
 [tasks.upgrade]
 description = "Upgrade mise tools, Go deps, Go tools, GitHub Actions SHAs, and dprint plugins"
@@ -123,6 +128,7 @@ run = [
   "mise lock --bump --yes",
   "mise install",
   "go get -u ./...",
+  "go get -u tool",
   "go get -modfile=tools/govulncheck.mod -u tool",
   "go mod tidy",
   "arbitre update --apply",

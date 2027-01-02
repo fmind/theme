@@ -31,9 +31,10 @@ type FileMapping struct {
 	To   string `json:"to"`
 }
 
-// AuditConfig declares paths and hex exceptions for palette auditing.
+// AuditConfig declares paths, banner SVGs, and hex exceptions for palette auditing.
 type AuditConfig struct {
 	Paths     []string `json:"paths,omitempty"`
+	Banners   []string `json:"banners,omitempty"`
 	IgnoreHex []string `json:"ignore_hex,omitempty"`
 }
 
@@ -209,6 +210,20 @@ func parseAuditConfig(node *yaml.Node) (AuditConfig, error) {
 				}
 			}
 			out.Paths = list
+		case "banners":
+			list, err := parseScalarList(val, "audit.banners")
+			if err != nil {
+				return AuditConfig{}, err
+			}
+			for i, p := range list {
+				if filepath.IsAbs(p) || strings.HasPrefix(p, "/") || strings.HasPrefix(p, `\`) {
+					return AuditConfig{}, fmt.Errorf("audit.banners[%d]: path %q must be relative", i, p)
+				}
+				if _, err := cleanRelativeAuditPath(p); err != nil {
+					return AuditConfig{}, fmt.Errorf("audit.banners[%d]: %w", i, err)
+				}
+			}
+			out.Banners = list
 		case "ignore_hex":
 			list, err := parseScalarList(val, "audit.ignore_hex")
 			if err != nil {

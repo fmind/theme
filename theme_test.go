@@ -266,6 +266,10 @@ func TestCatalogAndPaletteDocumented(t *testing.T) {
 	if err != nil || len(rep.Findings) > 0 {
 		t.Fatalf("screenshot SVG audit failed: err=%v findings=%+v", err, rep)
 	}
+	bannerRep, err := theme.Audit(root, []string{"screenshots/banner.svg"}, theme.AuditOptions{Banner: true})
+	if err != nil || len(bannerRep.Findings) > 0 {
+		t.Fatalf("screenshot banner audit failed: err=%v findings=%+v", err, bannerRep)
+	}
 	palData, err := os.ReadFile(filepath.Join(root, "screenshots/palette.svg"))
 	if err != nil {
 		t.Fatal(err)
