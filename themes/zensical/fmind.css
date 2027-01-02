@@ -90,7 +90,7 @@
     color: #595d62;
   }
 
-  /* mermaid:start — generated from themes/mermaid/fmind.css; run mise run generate. */
+  /* Bundled Mermaid v13 host rules (mirroring themes/mermaid/fmind.css). */
   & .mermaid-flowchart .edgeLabel rect,
   & .mermaid-state .edgeLabel rect {
     stroke: none;

@@ -1,5 +1,5 @@
 # Git color configuration
-# https://git-scm.com/docs/git-config#_color
+# https://git-scm.com/docs/git-config#Documentation/git-config.txt-color
 
 [color]
 	ui = true

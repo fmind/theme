@@ -1,4 +1,4 @@
-/* Generated from DESIGN.md by theme-ops generate; do not edit directly. */
+/* Generated from DESIGN.md by theme generate; do not edit directly. */
 :root {
   --fmind-color-canvas: #ffffff;
   --fmind-color-surface: #f8f9fa;
@@ -48,6 +48,9 @@
   --fmind-text-body-sm: 14px;
   --fmind-leading-body-sm: 1.5;
   --fmind-font-weight-body-sm: 400;
+  --fmind-text-label-lg: 14px;
+  --fmind-leading-label-lg: 1.4;
+  --fmind-font-weight-label-lg: 500;
   --fmind-text-label-md: 12px;
   --fmind-leading-label-md: 1.5;
   --fmind-font-weight-label-md: 500;
@@ -60,6 +63,8 @@
   --fmind-spacing-md: 16px;
   --fmind-spacing-lg: 24px;
   --fmind-spacing-xl: 32px;
+  --fmind-spacing-2xl: 48px;
+  --fmind-spacing-section: 96px;
   --fmind-spacing-reading-width: 768px;
   --fmind-spacing-page-width: 1152px;
   --fmind-spacing-site-width: 1280px;
@@ -68,4 +73,12 @@
   --fmind-rounded-xl: 16px;
   --fmind-rounded-2xl: 24px;
   --fmind-rounded-full: 9999px;
+  --fmind-motion-state-change-duration: 150ms;
+  --fmind-motion-state-change-easing: cubic-bezier(0.2, 0, 0, 1);
+  --fmind-motion-surface-enter-duration: 250ms;
+  --fmind-motion-surface-enter-easing: cubic-bezier(0.2, 0, 0, 1);
+  --fmind-motion-surface-exit-duration: 150ms;
+  --fmind-motion-surface-exit-easing: cubic-bezier(0.3, 0, 1, 1);
+  --fmind-shadow-subtle: 0 1px 3px rgb(32 33 36 / 12%);
+  --fmind-shadow-float: 0 1px 3px rgb(32 33 36 / 12%), 0 8px 24px rgb(32 33 36 / 8%);
 }

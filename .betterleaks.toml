@@ -1,20 +1,21 @@
 # Docs: https://github.com/betterleaks/betterleaks/blob/main/docs/config.md
-# Guarded prefilter skips working-tree caches during `betterleaks fs` while never skipping Git history.
+# Guarded prefilter skips working-tree caches during `betterleaks fs`
 
 minVersion = "2.0.0"
 
 prefilter = '''
-!("git.sha" in attributes) && startsWithAny(trimPrefix(attributes["path"], "./"), [
-  ".cache/theme-ops",
+!("git.sha" in attributes) && startsWithAny(trimPrefix(attributes["path"] ?? "", "./"), [
+  ".cache/",
   ".git/",
   "dist/",
+  "tmp/",
 ])
 '''
 
 filter = '''
 "git.sha" in attributes && (
   (
-    attributes["path"] matches `(?:^|/)mise\.lock$`
+    (attributes["path"] ?? "") matches `(?:^|/)mise\.lock$`
     && finding.rule_id == "generic-api-key"
     && finding.line contains "libpciaccess-0.19-"
     && attributes["git.sha"] in [
@@ -26,7 +27,7 @@ filter = '''
     ]
   ) || (
     attributes["git.sha"] == "8c6d24bdb4ccd3a845f95380a33156d2b431691a"
-    && attributes["path"] == "themes/gtk/kde/plasma/look-and-feel/Fmind/contents/lockscreen/LockScreen.qml"
+    && (attributes["path"] ?? "") == "themes/gtk/kde/plasma/look-and-feel/Fmind/contents/lockscreen/LockScreen.qml"
     && finding.rule_id == "generic-password"
     && finding.line contains "TextInput.Password"
   )

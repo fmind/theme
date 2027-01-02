@@ -1,4 +1,4 @@
-/* Generated from DESIGN.md by theme-ops generate; do not edit directly. */
+/* Generated from DESIGN.md by theme generate; do not edit directly. */
 @theme {
   --color-canvas: #ffffff;
   --color-surface: #f8f9fa;
@@ -48,6 +48,9 @@
   --text-body-sm: 14px;
   --text-body-sm--line-height: 1.5;
   --text-body-sm--font-weight: 400;
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 1.4;
+  --text-label-lg--font-weight: 500;
   --text-label-md: 12px;
   --text-label-md--line-height: 1.5;
   --text-label-md--font-weight: 500;
@@ -63,4 +66,12 @@
   --container-reading-width: 768px;
   --container-page-width: 1152px;
   --container-site-width: 1280px;
+  --duration-state-change: 150ms;
+  --ease-state-change: cubic-bezier(0.2, 0, 0, 1);
+  --duration-surface-enter: 250ms;
+  --ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);
+  --duration-surface-exit: 150ms;
+  --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
+  --shadow-subtle: 0 1px 3px rgb(32 33 36 / 12%);
+  --shadow-float: 0 1px 3px rgb(32 33 36 / 12%), 0 8px 24px rgb(32 33 36 / 8%);
 }

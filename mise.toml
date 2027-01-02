@@ -1,14 +1,12 @@
 # :schema https://mise.jdx.dev/schema/mise.json
 # Docs: https://mise.jdx.dev/configuration.html
 
-# Fail early on a mise older than the one CI enforces.
-min_version = "2026.12.12"
-
 [settings]
 disable_backends = ["asdf"]
+locked_require_checksum = true
+locked_verify_provenance = true
 lockfile = true
 lockfile_platforms = ["linux-arm64", "linux-x64", "macos-arm64"]
-locked_require_checksum = true
 # 48h supply-chain cooldown; temporarily set "0d" only when patching a fresh CVE.
 minimum_release_age = "2d"
 task.quiet = true
@@ -22,9 +20,6 @@ locked = true
 dir = "{{config_root}}"
 shell = "sh -c"
 
-[vars]
-theme_ops = ".cache/theme-ops"
-
 [env]
 GOTOOLCHAIN = "local"
 TRIVY_NO_PROGRESS = "true"
@@ -35,12 +30,13 @@ betterleaks = "latest"
 dprint = "latest"
 go = "1.27"
 golangci-lint = "latest"
+goreleaser = "latest"
 lefthook = "latest"
 # Held: 0.25.0 lacks macos-arm64 release assets.
 lychee = "0.24"
 # Used implicitly by arbitre to lint GitHub Actions workflow run scripts.
 shellcheck = "latest"
-# Scans go.mod and tools/*.mod licenses, misconfigurations, and vulnerabilities in secure and security.yml.
+# Scans go.mod and tools/*.mod in secure and security.yml.
 trivy = "latest"
 typos = "latest"
 typst = "latest"
@@ -50,53 +46,39 @@ description = "Run check and test in parallel, then build"
 depends = ["check", "test"]
 run = [{ task = "build" }]
 
-[tasks.artwork]
-description = "Regenerate branding SVGs, PNGs, previews, and manifest from bundled assets"
-dir = "{{config_root}}/artworks"
-depends = ["build:ops"]
-run = "mise exec -- {{config_root}}/{{vars.theme_ops}} artwork"
-
 [tasks.build]
 description = "Compile all Go packages"
-env = { CGO_ENABLED = "0" }
+env.CGO_ENABLED = "0"
 run = "go build -trimpath ./..."
-
-[tasks."build:ops"]
-description = "Build cached theme-ops helper binary"
-hide = true
-sources = ["cmd/theme-ops/**/*.go", "internal/**/*.go", "go.mod", "go.sum"]
-outputs = [".cache/theme-ops"]
-run = "mkdir -p .cache && go build -o {{vars.theme_ops}} ./cmd/theme-ops"
 
 [tasks.check]
 description = "Run all offline static checks"
-depends = ["build:ops"]
 output = "summary"
-env = { MISE_LOCKED_SCOPES = "project" }
+env.BETTERLEAKS_CONFIG = ".betterleaks.toml"
+env.MISE_LOCKED_SCOPES = "project"
 run = [
   "golangci-lint config verify",
   "golangci-lint fmt --diff",
   "golangci-lint run ./...",
   "go mod tidy -diff",
   "go mod verify",
-  "{{vars.theme_ops}} design",
-  "{{vars.theme_ops}} generate",
+  "go mod verify -modfile=tools/govulncheck.mod",
+  "goreleaser check",
   "dprint check",
+  "go run ./cmd/theme generate",
   "typos",
   "lychee --offline .",
   "mise tasks validate",
   "mise lock --check",
-  "mise -C artworks lock --check",
-  "mise -C screenshots lock --check",
   "lefthook validate",
   "arbitre",
-  "betterleaks config check --config .betterleaks.toml",
-  "betterleaks fs . --config .betterleaks.toml --redact=100 --no-banner",
+  "betterleaks config check",
+  "betterleaks fs . --redact=100 --no-banner",
 ]
 
 [tasks.clean]
 description = "Remove build artifacts and temporary coverage files"
-run = "rm -rf .cache coverage.out"
+run = "rm -rf .cache dist tmp coverage.out"
 
 [tasks.format]
 description = "Format Go sources, docs, and config files"
@@ -106,36 +88,29 @@ run = [
 ]
 
 [tasks.generate]
-description = "Regenerate CSS, Tailwind, terminal, CLI, TextMate, Mermaid-in-Zensical, and SVG outputs from DESIGN.md"
-depends = ["build:ops"]
-run = "{{vars.theme_ops}} generate --write"
+description = "Regenerate CSS, Tailwind, and palette SVG outputs from DESIGN.md"
+run = "go run ./cmd/theme generate --write"
 
 [tasks.install]
 description = "Download Go modules and install Git hooks"
-run = ["go mod download", "lefthook install"]
-
-[tasks.screenshots]
-description = "Record the two terminal screenshots from synthetic inputs (Linux; requires Fontconfig and GoogleSansCode Nerd Font Mono)"
-dir = "{{config_root}}/screenshots"
-depends = ["build:ops"]
-run = "mise exec -- {{config_root}}/{{vars.theme_ops}} screenshots"
+run = [
+  "go mod download",
+  "go mod download -modfile=tools/govulncheck.mod",
+  "lefthook install",
+]
 
 [tasks.secure]
 description = "Audit Go, mise locks, workflows, and external links online (weekly in security.yml)"
-depends = ["build:ops"]
+depends = ["vuln"]
 output = "summary"
 run = [
-  { task = "vuln" },
-  "{{vars.theme_ops}} audit-mise",
-  "trivy --quiet --config trivy.yaml fs .",
-  "arbitre --online=strict --strict-exit",
-  { task = "secure:links" },
+  { parallel = [
+    "mise audit --no-global",
+    "trivy --quiet --config trivy.yaml fs .",
+    "arbitre --online=strict --strict-exit",
+    "lychee .",
+  ] },
 ]
-
-[tasks."secure:links"]
-description = "Audit documentation links online"
-hide = true
-run = "lychee ."
 
 [tasks.test]
 description = "Run the offline test suite with the race detector"

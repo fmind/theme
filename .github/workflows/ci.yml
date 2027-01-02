@@ -6,6 +6,7 @@ on:
     branches:
       - main
   pull_request:
+  workflow_call:
   workflow_dispatch:
 permissions: {}
 concurrency:
@@ -17,25 +18,14 @@ defaults:
 env:
   GOTOOLCHAIN: local
   MISE_LOCKED: "1"
+  MISE_LOCKED_VERIFY_PROVENANCE: "1"
 jobs:
   ci:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    name: Validate repository
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Validate repository
-            os: ubuntu-26.04
-            install_args: --locked
-            full: true
-          - name: Test on macOS
-            os: macos-26
-            install_args: --locked -- go typst
-            full: false
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,24 +35,22 @@ jobs:
       - name: Install toolchain
         uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          min_version: "2026.12.12"
+          version: "2026.12.21"
           minimum_release_age: 2d
-          install_args: ${{ matrix.install_args }}
+          install_args: --locked
           cache: true
           cache_key: "{{cache_key_prefix}}-{{platform}}-{{#if version}}{{version}}-{{/if}}p{{cache_period}}-${{ hashFiles('mise.lock') }}"
       - name: Download Go modules
-        run: go mod download
+        run: |
+          go mod download
+          go mod download -modfile=tools/govulncheck.mod
       - name: Scan pull request commits for secrets
-        if: ${{ github.event_name == 'pull_request' && matrix.full }}
+        if: ${{ github.event_name == 'pull_request' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: betterleaks git --config .betterleaks.toml --include=history,merges,commit-messages --redact=100 --no-banner --revision="${BASE_SHA}..${HEAD_SHA}"
-      - name: Validate themes, documentation, and artwork
-        if: ${{ matrix.full }}
+      - name: Validate themes and documentation
         run: mise run all
-      - name: Run offline test suite
-        if: ${{ !matrix.full }}
-        run: mise run test
       - name: Verify clean tree
         run: git status --short && status="$(git status --porcelain)" && [ -z "$status" ]

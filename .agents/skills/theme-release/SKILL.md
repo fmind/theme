@@ -1,52 +1,20 @@
 ---
 name: theme-release
-description: "Validate, tag, and publish a Fmind theme release with shared gates, version sync, and immutable GitHub tags."
+description: "Validate, tag, and publish a Fmind theme release with shared gates, version sync, and attested GitHub Release binaries."
 ---
 
 # Theme Release
 
-Repo-specific checklist for explicitly authorized `fmind/theme` releases.
+Repo-specific checklist for authorized `fmind/theme` releases. Generic SemVer, signed tag, and verification rules live in global `git-delivery`.
 
-Generic SemVer and tag-immutability rules live in global `git-delivery`.
-
-## Workflow
-
-### 1. Qualify locally
-
-- Run the full offline gate and the online security audit before bumping manifests.
-- Verify changed themes manually in real apps.
-- On Linux, refresh terminal screenshots when `bat`, `fish`, `nvim`, `vhs`, or `zellij` changed.
+1. **Qualify**: Verify changed ports live, check Go module path `/vN` on major bumps, then run `mise install && mise run install && mise run all && mise run secure`.
+2. **Bump manifest**: Check `git diff --stat <previous-tag> -- themes/antigravity`. If plugin files (`plugin.json`, `themes/`, `assets/`) changed, sync `"version"` in `themes/antigravity/plugin.json` to `X.Y.Z`, re-run `mise run all`, commit `chore(release): X.Y.Z`, and push `main` (no `CHANGELOG.md`). Otherwise push `main` and tag `HEAD` directly.
+3. **Tag and let CD publish**: Wait for CI on `HEAD`, then push signed annotated tag `vX.Y.Z`. `.github/workflows/cd.yml` owns GoReleaser packaging, `actions/attest` provenance, release publishing, `proxy.golang.org` warming, and Homebrew/Scoop tap dispatches (never run manual `gh release create`).
 
 ```bash
-mise install && mise run install && mise run all && mise run secure
-```
-
-### 2. Bump manifests
-
-- Check which plugin ports changed since the previous release tag (`themes/antigravity`, `themes/vscode`).
-- Bump only the manifests whose port directory changed (`plugin.json` or `package.json`). Each manifest versions independently.
-- Re-run `mise run all`, commit `chore(release): X.Y.Z`, and push `main`.
-- Publish release notes on GitHub Releases rather than a tracked `CHANGELOG.md`.
-
-```bash
-git diff --stat <previous-tag> -- themes/antigravity themes/vscode
-```
-
-### 3. Gate exact-head CI, tag, and publish
-
-- Wait for CI on `HEAD`, then push annotated tag `vX.Y.Z`.
-- Create the GitHub Release via stdin with `--notes-file -`.
-- Never write temp `*.md` files at repo root because `TestRootMarkdownFiles` rejects them.
-- Source archives are the release payload with no PyPI or marketplace publish.
-
-```bash
-git tag -a "vX.Y.Z" -m "Release vX.Y.Z"
+git tag -s "vX.Y.Z" -m "vX.Y.Z" -m "Release vX.Y.Z"
+git verify-tag "vX.Y.Z"
 git push origin "refs/tags/vX.Y.Z"
-gh release create "vX.Y.Z" -R fmind/theme --verify-tag --title "vX.Y.Z" --notes-file -
 ```
 
-### 4. Verify and report consumers
-
-- Confirm the peeled tag matches `HEAD`.
-- Report downstream consumers without editing them, including `fmind/dot` via `mise run upgrade`, `fmind/pub` `BRANDING.md`, and `fmind/www` `tests/portfolio.spec.cjs`.
-- Note any native-app acceptance gaps.
+4. **Verify and report**: Wait for `cd.yml` and downstream tap `update.yml` runs, verify with `git-delivery`'s `verify_release.py`, and report downstream consumers (`github:fmind/theme` repos, `fmind/dot`, `fmind/pub`, `fmind/www`).

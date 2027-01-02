@@ -1,6 +1,4 @@
 # Docs: https://lychee.cli.rs/usage/config/
-exclude = ['^https://(help\.x\.com/|support\.reddithelp\.com/|www\.gnu\.org/software/coreutils/)']
-exclude_path = ["screenshots/samples"]
 extensions = ["md"]
 hidden = true
 include_fragments = "full"

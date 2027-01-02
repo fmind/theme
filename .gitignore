@@ -3,8 +3,10 @@
 *.prof
 *.test
 .cache/
-.env*
+.env
+.env.*
 !.env.example
 fnox.local.toml
 coverage.out
 dist/
+tmp/

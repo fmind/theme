@@ -16,26 +16,14 @@ scan:
     - license
     - misconfig
     - vuln
-  # mise's npm tool locks use aube's pnpm-compatible format under its own name.
   # Trivy skips isolated Go tool modfiles under tools/ unless mapped to gomod.
   file-patterns:
     - 'gomod:tools/.*\.mod$'
-    - pnpm:aube-lock\.yaml
   skip-dirs:
     - "**/.cache"
-    - "**/.hypothesis"
-    - "**/.pytest_cache"
-    - "**/.ruff_cache"
-    - "**/.terraform"
-    - "**/.ty_cache"
-    - "**/.venv"
-    - "**/__pycache__"
     - "**/dist"
-    - "**/node_modules"
+    - "**/tmp"
     - .git
-    - site
-  skip-files:
-    - "**/.coverage*"
 vulnerability:
   # Gate only actionable vulnerabilities because unfixed CVEs add noise with no patch to apply.
   ignore-unfixed: true

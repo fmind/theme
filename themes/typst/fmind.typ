@@ -103,7 +103,7 @@
     inset: (x: 8pt, y: 6pt),
     fill: (_, y) => if y == 0 { c.panel } else { c.canvas },
   )
-  show table.cell.where(y: 0): set text(weight: "semibold", fill: c.foreground)
+  show table.cell.where(y: 0): set text(weight: "medium", fill: c.foreground)
   set quote(block: true)
   show quote.where(block: true): it => block(
     width: 100%,
@@ -141,7 +141,7 @@
 
 #let section-label(body) = context align(
   center,
-  text(size: 0.86em, weight: "semibold", fill: _current-palette().muted, body),
+  text(size: 0.86em, weight: "medium", fill: _current-palette().muted, body),
 )
 
 #let frame(
@@ -176,7 +176,7 @@
     fill: roles.at(role),
     radius: 999pt,
     inset: (x: 8pt, y: 3pt),
-    text(size: 0.82em, weight: "semibold", fill: c.canvas, body),
+    text(size: 0.82em, weight: "medium", fill: c.canvas, body),
   )
 }
 
@@ -200,7 +200,7 @@
     inset: inset,
     stack(
       spacing: 8pt,
-      text(size: 0.86em, weight: "semibold", fill: c.muted, title),
+      text(size: 0.86em, weight: "medium", fill: c.muted, title),
       body,
     ),
   )
