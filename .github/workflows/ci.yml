@@ -35,11 +35,10 @@ jobs:
       - name: Install toolchain
         uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          version: "2026.12.21"
           minimum_release_age: 2d
           install_args: --locked
           cache: true
-          cache_key: "{{cache_key_prefix}}-{{platform}}-{{#if version}}{{version}}-{{/if}}p{{cache_period}}-${{ hashFiles('mise.lock') }}"
+          cache_key: "{{cache_key_prefix}}-{{platform}}-p{{cache_period}}-${{ hashFiles('mise.lock') }}"
       - name: Download Go modules
         run: |
           go mod download

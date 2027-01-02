@@ -1,6 +1,7 @@
 ---
 name: theme
 description: "Sync, check, audit, and export Fmind light design system tokens, native themes, and brand assets via theme CLI."
+license: MIT
 ---
 
 # Fmind Theme
