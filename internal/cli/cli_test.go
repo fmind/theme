@@ -65,7 +65,7 @@ func TestCLISubcommands(t *testing.T) {
 	// list plain, filtered alias, show alias, show missing.
 	out.Reset()
 	errBuf.Reset()
-	if code := cli.Run(t.Context(), []string{"theme", "list"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), "DESIGN.md") {
+	if code := cli.Run(t.Context(), []string{"theme", "list"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), "DESIGN.md\tdesign\t") {
 		t.Fatalf("list = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 	out.Reset()
@@ -203,6 +203,57 @@ func TestCLISubcommands(t *testing.T) {
 	var errPayload map[string]string
 	if err := json.Unmarshal(errBuf.Bytes(), &errPayload); err != nil || errPayload["error_code"] != "usage_error" {
 		t.Fatalf("bad JSON error payload: err=%v raw=%q", err, errBuf.String())
+	}
+
+	// Audit combines paths and --banner flags in one call, and reads both audit.paths and audit.banners from theme.yaml.
+	auditWork := t.TempDir()
+	okCSS := filepath.Join(auditWork, "ok.css")
+	badBanner := filepath.Join(auditWork, "banner.svg")
+	if err := os.WriteFile(okCSS, []byte("a { color: #174ea6; }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(badBanner, []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50"><text>x</text></svg>`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(auditWork, "theme.yaml"), []byte("audit:\n  paths:\n    - ok.css\n  banners:\n    - banner.svg\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "audit", "-C", auditWork}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 || !strings.Contains(errBuf.String(), "1988x536") {
+		t.Fatalf("audit theme.yaml both paths+banners = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "audit", "--banner", badBanner, okCSS}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 || !strings.Contains(errBuf.String(), "outlined vector") || strings.Contains(errBuf.String(), "ok.css") {
+		t.Fatalf("audit mixed --banner and path = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+
+	// Contrast accepts token names and hex values, formats text and JSON, and enforces --min and usage errors.
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "contrast", "primary", "canvas"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), "AAA:PASS") {
+		t.Fatalf("contrast primary canvas = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "contrast", "--min", "4.5", "focus", "selection"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 || !strings.Contains(out.String(), "AA:FAIL") || !strings.Contains(errBuf.String(), "below minimum") {
+		t.Fatalf("contrast below --min = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "contrast", "#174ea6", "#ffffff", "--json"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), `"token":"primary"`) {
+		t.Fatalf("contrast hex json = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "contrast", "not-a-color", "canvas"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 2 {
+		t.Fatalf("contrast invalid color = %d, want 2", code)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "contrast", "--min", "-1", "primary", "canvas"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 2 {
+		t.Fatalf("contrast negative --min = %d, want 2", code)
 	}
 }
 

@@ -15,11 +15,6 @@ require golang.org/x/sys v0.51.0 // indirect
 ignore (
 	./dist
 	./tmp
-	artworks
-	banners
-	screenshots
-	themes
-	wallpapers
 )
 
 tool github.com/fmind/go-claims/cmd/go-claims

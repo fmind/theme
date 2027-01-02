@@ -31,15 +31,15 @@ func TestCLISyncAndAuditContracts(t *testing.T) {
 
 	modCLI.Test(t, claims.Spec{
 		ID:          "CLI-SYNC-AUDIT",
-		Title:       "CLI syncs embedded assets, verifies drift, and audits palettes and banners",
-		Description: "`theme sync` copies embedded assets atomically, `theme check` detects drifted files and banner issues, `theme audit --banner` enforces canonical SVG banners, and `theme export` renders deterministic CSS/JSON.",
-		Tags:        []string{"cli", "sync", "audit", "banner"},
+		Title:       "CLI syncs embedded assets, verifies drift, audits palettes and banners, and checks contrast",
+		Description: "`theme list` exposes short aliases, `theme sync` copies embedded assets atomically, `theme check` detects drifted files and banner issues, `theme audit --banner` enforces canonical SVG banners, `theme contrast` evaluates WCAG 2.1 ratios, and `theme export` renders deterministic CSS/JSON.",
+		Tags:        []string{"cli", "sync", "audit", "banner", "contrast"},
 		Requires:    []string{"PALETTE-TOKENS"},
 	}, func(c *claims.C) {
 		c.Rules(
-			claims.Accept("lists embedded assets and shows DESIGN.md", func() {
+			claims.Accept("lists embedded assets with aliases and shows DESIGN.md", func() {
 				out, errOut, code := runThemeCLI(c, "list", "--json")
-				if code != 0 || errOut != "" || !strings.Contains(out, `"DESIGN.md"`) {
+				if code != 0 || errOut != "" || !strings.Contains(out, `"DESIGN.md"`) || !strings.Contains(out, `"alias":"design"`) {
 					c.Fatalf("theme list --json = (%d, %q, %q)", code, out, errOut)
 				}
 				showOut, showErr, showCode := runThemeCLI(c, "show", "design")
@@ -70,7 +70,7 @@ func TestCLISyncAndAuditContracts(t *testing.T) {
 					c.Fatal(err)
 				}
 				banner := filepath.Join(root, "screenshots", "banner.svg")
-				out, errOut, code := runThemeCLI(c, "audit", "--banner", "--json", banner)
+				out, errOut, code := runThemeCLI(c, "audit", "--banner", banner, "--json")
 				if code != 0 || errOut != "" {
 					c.Fatalf("theme audit --banner failed (%d): out=%q err=%q", code, out, errOut)
 				}
@@ -88,9 +88,27 @@ func TestCLISyncAndAuditContracts(t *testing.T) {
 				if err := os.WriteFile(badBanner, []byte(badSVG), 0o600); err != nil {
 					c.Fatal(err)
 				}
-				out, _, code := runThemeCLI(c, "audit", "--banner", "--json", badBanner)
+				out, _, code := runThemeCLI(c, "audit", "--banner", badBanner, "--json")
 				if code != 1 || !strings.Contains(out, "1988x536") || !strings.Contains(out, "outlined vector") {
 					c.Fatalf("expected exit 1 with banner findings, got (%d, %q)", code, out)
+				}
+			}),
+			claims.Accept("computes WCAG contrast by token name and enforces --min threshold", func() {
+				out, errOut, code := runThemeCLI(c, "contrast", "--min", "7", "--json", "primary", "canvas")
+				if code != 0 || errOut != "" {
+					c.Fatalf("theme contrast primary canvas = (%d, %q, %q)", code, out, errOut)
+				}
+				var passDoc struct {
+					OK    bool    `json:"ok"`
+					Ratio float64 `json:"ratio"`
+					AAA   bool    `json:"aaa"`
+				}
+				if err := json.Unmarshal([]byte(out), &passDoc); err != nil || !passDoc.OK || !passDoc.AAA || passDoc.Ratio < 7.0 {
+					c.Fatalf("unexpected contrast pass JSON: err=%v body=%q", err, out)
+				}
+				failOut, _, failCode := runThemeCLI(c, "contrast", "--min", "3", "--json", "focus", "selection")
+				if failCode != 1 || !strings.Contains(failOut, `"ok":false`) {
+					c.Fatalf("expected contrast below --min to exit 1 with ok=false, got (%d, %q)", failCode, failOut)
 				}
 			}),
 			claims.Reject("rejects unknown export format with usage exit code 2", func() {

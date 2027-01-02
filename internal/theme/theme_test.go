@@ -39,6 +39,11 @@ func TestEmbeddedAssetsAndAliases(t *testing.T) {
 		if a.Path == "artworks/OFL.txt" {
 			t.Errorf("artworks/OFL.txt should not be embedded in the CLI binary")
 		}
+		if a.Alias == "" {
+			t.Errorf("embedded asset %q has empty alias", a.Path)
+		} else if _, _, err := theme.ResolveAssetPath(a.Alias); err != nil {
+			t.Errorf("embedded asset %q alias %q failed to resolve: %v", a.Path, a.Alias, err)
+		}
 		embedded, err := theme.ReadAsset(a.Path)
 		if err != nil {
 			t.Fatalf("ReadAsset(%q): %v", a.Path, err)
@@ -267,21 +272,30 @@ description: Minimal custom design system.
 		{
 			name: "unknown component property",
 			mutate: func(s string) string {
-				return strings.Replace(s, "  cursor:\n    backgroundColor: \"{colors.focus}\"", "  cursor:\n    backgroundColor: \"{colors.focus}\"\n    borderColor: \"{colors.hairline}\"", 1)
+				return strings.Replace(s,
+					"  selection:\n    backgroundColor: \"{colors.selection}\"",
+					"  selection:\n    backgroundColor: \"{colors.selection}\"\n    borderColor: \"{colors.hairline}\"",
+					1)
 			},
 			wantErr: `unknown key "borderColor"`,
 		},
 		{
 			name: "color-only component raw hex",
 			mutate: func(s string) string {
-				return strings.Replace(s, "  cursor:\n    backgroundColor: \"{colors.focus}\"", "  cursor:\n    backgroundColor: \"#123456\"", 1)
+				return strings.Replace(s,
+					"components:\n",
+					"components:\n  cursor:\n    backgroundColor: \"#123456\"\n",
+					1)
 			},
 			wantErr: `component "cursor".backgroundColor`,
 		},
 		{
 			name: "color-only component wrong token group",
 			mutate: func(s string) string {
-				return strings.Replace(s, "  cursor:\n    backgroundColor: \"{colors.focus}\"", "  cursor:\n    backgroundColor: \"{typography.display}\"", 1)
+				return strings.Replace(s,
+					"components:\n",
+					"components:\n  cursor:\n    backgroundColor: \"{typography.display}\"\n",
+					1)
 			},
 			wantErr: "expected {colors.<name>}",
 		},

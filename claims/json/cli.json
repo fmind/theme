@@ -10,7 +10,7 @@
           "steps": [
             {
               "status": "passed",
-              "title": "accept: lists embedded assets and shows DESIGN.md"
+              "title": "accept: lists embedded assets with aliases and shows DESIGN.md"
             },
             {
               "status": "passed",
@@ -23,6 +23,10 @@
             {
               "status": "passed",
               "title": "reject: rejects SVG banner containing <text> or wrong dimensions"
+            },
+            {
+              "status": "passed",
+              "title": "accept: computes WCAG contrast by token name and enforces --min threshold"
             },
             {
               "status": "passed",
@@ -43,14 +47,15 @@
         "path": "claim_cli_test.go"
       },
       "status": "implemented",
-      "summary": "`theme sync` copies embedded assets atomically, `theme check` detects drifted files and banner issues, `theme audit --banner` enforces canonical SVG banners, and `theme export` renders deterministic CSS/JSON.",
+      "summary": "`theme list` exposes short aliases, `theme sync` copies embedded assets atomically, `theme check` detects drifted files and banner issues, `theme audit --banner` enforces canonical SVG banners, `theme contrast` evaluates WCAG 2.1 ratios, and `theme export` renders deterministic CSS/JSON.",
       "tags": [
         "audit",
         "banner",
         "cli",
+        "contrast",
         "sync"
       ],
-      "title": "CLI syncs embedded assets, verifies drift, and audits palettes and banners"
+      "title": "CLI syncs embedded assets, verifies drift, audits palettes and banners, and checks contrast"
     }
   ],
   "counts": {

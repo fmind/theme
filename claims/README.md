@@ -1,6 +1,6 @@
 # Claims
 
-`fmind/theme` provides the Fmind light-only 23-color design system, native tool ports, zero-dependency `palette` package, and static `theme` CLI.
+`fmind/theme` provides the Fmind light-only design system, native tool ports, zero-dependency `palette` package, and static `theme` CLI.
 
 See [CONTEXT.md](CONTEXT.md) for background context and agreed assumptions.
 
@@ -34,5 +34,6 @@ Visual diagrams compiled from verified claims and requirement links.
 | `audit`        |     1 |           1 |    0 |       0 |      0 |
 | `banner`       |     1 |           1 |    0 |       0 |      0 |
 | `cli`          |     1 |           1 |    0 |       0 |      0 |
+| `contrast`     |     1 |           1 |    0 |       0 |      0 |
 | `palette`      |     1 |           1 |    0 |       0 |      0 |
 | `sync`         |     1 |           1 |    0 |       0 |      0 |

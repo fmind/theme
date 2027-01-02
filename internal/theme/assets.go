@@ -21,6 +21,7 @@ var ErrAssetNotFound = errors.New("asset not found")
 // AssetInfo describes one embedded file shipped inside the theme binary.
 type AssetInfo struct {
 	Path   string `json:"path"`
+	Alias  string `json:"alias,omitempty"`
 	Size   int64  `json:"size"`
 	SHA256 string `json:"sha256"`
 }
@@ -30,6 +31,21 @@ var shortAssetAliases = map[string]string{
 	"license":        "LICENSE",
 	"logo":           "artworks/logo.png",
 	"youtube-banner": "banners/youtube.png",
+}
+
+// AssetAlias returns the short CLI alias for an embedded asset path, or "" if none applies.
+func AssetAlias(assetPath string) string {
+	for alias, target := range shortAssetAliases {
+		if target == assetPath {
+			return alias
+		}
+	}
+	if rest, ok := strings.CutPrefix(assetPath, "themes/"); ok {
+		if tool, _, ok := strings.Cut(rest, "/"); ok && tool != "" {
+			return tool
+		}
+	}
+	return ""
 }
 
 // CleanAssetPath validates and normalizes an embedded asset path or alias.
@@ -162,6 +178,7 @@ func ListAssets(prefix string) ([]AssetInfo, error) {
 		sum := sha256.Sum256(data)
 		out = append(out, AssetInfo{
 			Path:   p,
+			Alias:  AssetAlias(p),
 			Size:   int64(len(data)),
 			SHA256: hex.EncodeToString(sum[:]),
 		})

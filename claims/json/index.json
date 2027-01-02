@@ -125,6 +125,16 @@
         "todo": 0,
         "total": 1
       },
+      "tag": "contrast"
+    },
+    {
+      "counts": {
+        "broken": 0,
+        "implemented": 1,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
       "tag": "palette"
     },
     {

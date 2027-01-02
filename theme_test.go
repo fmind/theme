@@ -218,9 +218,9 @@ func TestCatalogAndPaletteDocumented(t *testing.T) {
 	}
 	readme := string(raw)
 
-	_, afterThemes, ok := strings.Cut(readme, "\n### Themes\n")
+	_, afterThemes, ok := strings.Cut(readme, "\n## Native port catalog\n")
 	if !ok {
-		t.Fatal("README.md missing '### Themes' section")
+		t.Fatal("README.md missing '## Native port catalog' section")
 	}
 	catalog := afterThemes
 	if loc := headingBoundsRe.FindStringIndex(afterThemes); loc != nil {
@@ -244,12 +244,12 @@ func TestCatalogAndPaletteDocumented(t *testing.T) {
 	}
 	slices.Sort(apps)
 	if !slices.Equal(apps, documented) {
-		t.Fatalf("README ### Themes ports = %v, themes/ = %v", documented, apps)
+		t.Fatalf("README ## Native port catalog ports = %v, themes/ = %v", documented, apps)
 	}
 
-	_, afterPalette, ok := strings.Cut(readme, "\n### Palette\n")
+	_, afterPalette, ok := strings.Cut(readme, "\n## Palette\n")
 	if !ok {
-		t.Fatal("README.md missing '### Palette' section")
+		t.Fatal("README.md missing '## Palette' section")
 	}
 	paletteSection := afterPalette
 	if loc := headingBoundsRe.FindStringIndex(afterPalette); loc != nil {
@@ -258,7 +258,7 @@ func TestCatalogAndPaletteDocumented(t *testing.T) {
 	lowPalette := strings.ToLower(paletteSection)
 	for color := range colors {
 		if !strings.Contains(lowPalette, color) {
-			t.Errorf("README.md ### Palette missing canonical color %s", color)
+			t.Errorf("README.md ## Palette missing canonical color %s", color)
 		}
 	}
 

@@ -6,12 +6,13 @@ Code holds details and `claims/` holds intent, so read [claims/README.md](claims
 
 ## Principles
 
-- **Fixed palette**: Never alter the 23 canonical hex colors in the design spec or palette package without explicit approval, syncing external consumers when approved.
+- **Fixed palette**: Never alter the canonical hex colors in the design spec or palette package without explicit approval, syncing external consumers when approved.
 - **Generated assets**: Edit tokens in the design spec and regenerate CSS, Tailwind, and palette SVG outputs instead of patching generated files.
 - **Lean public API**: Keep the public palette package stdlib-only with zero embeds, keep root embeds minimal, and follow Go Semantic Import Versioning on major tags.
 - **Stable native ports**: Ship zero-dependency tool configs and treat path renames or removals as breaking major changes for pinned downstream consumers.
 - **Offline gates**: Keep check, test, build, and all offline, reserving network audits for the security task.
 - **Static brand assets**: Preserve static artworks, banners, screenshots, wallpapers, and font licenses unchanged.
+- **Releases**: Follow global `git-delivery`, bump `themes/antigravity/plugin.json` when `themes/antigravity/` changes, and update `/vN` and `fmind/dot` pins on major or port changes.
 
 ## Commands
 
@@ -25,4 +26,4 @@ Code holds details and `claims/` holds intent, so read [claims/README.md](claims
 - **Specs and design**: [DESIGN.md](DESIGN.md), [claims/README.md](claims/README.md), [claims/CONTEXT.md](claims/CONTEXT.md), and root `claim_*_test.go`.
 - **Go packages**: `palette/` (stdlib-only public API), root `embed.go`, `cmd/theme/` (CLI), and `internal/{cli,theme}/`.
 - **Ports and assets**: `themes/`, `artworks/`, `banners/`, `screenshots/`, `wallpapers/`, and `skills/theme/SKILL.md`.
-- **Docs and workflows**: [README.md](README.md), [theme-port](.agents/skills/theme-port/SKILL.md), and [theme-release](.agents/skills/theme-release/SKILL.md).
+- **Docs and workflows**: [README.md](README.md) and [theme-port](.agents/skills/theme-port/SKILL.md).

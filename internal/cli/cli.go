@@ -211,13 +211,14 @@ func buildRootCommand(stdin io.Reader, stdout, stderr io.Writer, version string,
 			}
 			return cli.ShowAppHelp(c)
 		},
-		Description: "Examples:\n  theme list --json\n  theme show design\n  theme sync --file tailwind=assets/fmind.css\n  theme sync --file mermaid=docs/mermaid\n  theme check --diff\n  theme audit --banner .github/assets/banner.svg\n  theme export --format css --prefix \"\"\n\nExit codes:\n  0    Success\n  1    Operational error (drift, audit finding, lint failure, or I/O error)\n  2    CLI usage error (invalid flags, unknown command, or missing inputs)\n  130  Interrupted (SIGINT)\n  143  Terminated (SIGTERM)",
+		Description: "Examples:\n  theme list --json\n  theme show design\n  theme sync --file tailwind=assets/fmind.css\n  theme sync --file mermaid=docs/mermaid\n  theme check --diff\n  theme audit --banner .github/assets/banner.svg\n  theme contrast primary canvas --min 7\n  theme export --format css --prefix \"\"\n\nExit codes:\n  0    Success\n  1    Operational error (drift, audit finding, lint failure, or I/O error)\n  2    CLI usage error (invalid flags, unknown command, or missing inputs)\n  130  Interrupted (SIGINT)\n  143  Terminated (SIGTERM)",
 		Commands: []*cli.Command{
 			listCommand(stdout, version, parsedJSON),
 			showCommand(stdout),
 			syncCommand(stdout, stderr, version, parsedJSON),
 			checkCommand(stdout, stderr, version, parsedJSON),
 			auditCommand(stdout, stderr, version, parsedJSON),
+			contrastCommand(stdout, version, parsedJSON),
 			exportCommand(stdin, stdout),
 			generateCommand(stdout, stderr, version, parsedJSON),
 		},
@@ -263,7 +264,11 @@ func listCommand(stdout io.Writer, version string, parsedJSON *bool) *cli.Comman
 				})
 			}
 			for _, a := range assets {
-				if err := writeOut(stdout, fmt.Sprintf("%s\t%d\t%s\n", a.Path, a.Size, a.SHA256[:12])); err != nil {
+				alias := a.Alias
+				if alias == "" {
+					alias = "-"
+				}
+				if err := writeOut(stdout, fmt.Sprintf("%s\t%s\t%d\t%s\n", a.Path, alias, a.Size, a.SHA256[:12])); err != nil {
 					return err
 				}
 			}
@@ -500,24 +505,9 @@ func checkCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 				}
 				return cliError{code: code, exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
 			}
-			auditRep, err := theme.Audit(baseDir, auditPaths, theme.AuditOptions{
-				IgnoreHex:     ignoreHex,
-				AllowAbsolute: len(cliAuditPaths) > 0,
-			})
+			auditRep, err := runAuditTargets(baseDir, auditPaths, len(cliAuditPaths) > 0, bannerPaths, len(cliBannerPaths) > 0, ignoreHex)
 			if err != nil {
 				return cliError{code: "runtime_error", exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
-			}
-			if len(bannerPaths) > 0 {
-				bannerRep, berr := theme.Audit(baseDir, bannerPaths, theme.AuditOptions{
-					IgnoreHex:     ignoreHex,
-					AllowAbsolute: len(cliBannerPaths) > 0,
-					Banner:        true,
-				})
-				if berr != nil {
-					return cliError{code: "runtime_error", exitCode: exitFail, msg: berr.Error(), asJSON: asJSON}
-				}
-				auditRep.CheckedFiles += bannerRep.CheckedFiles
-				auditRep.Findings = append(auditRep.Findings, bannerRep.Findings...)
 			}
 			ok := syncRep.Drifted == 0 && len(auditRep.Findings) == 0
 			if asJSON {
@@ -570,13 +560,48 @@ func checkCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 	}
 }
 
+func runAuditTargets(baseDir string, paths []string, allowAbsPaths bool, banners []string, allowAbsBanners bool, ignoreHex []string) (*theme.AuditReport, error) {
+	report, err := theme.Audit(baseDir, paths, theme.AuditOptions{
+		IgnoreHex:     ignoreHex,
+		AllowAbsolute: allowAbsPaths,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(banners) > 0 {
+		bannerRep, berr := theme.Audit(baseDir, banners, theme.AuditOptions{
+			IgnoreHex:     ignoreHex,
+			AllowAbsolute: allowAbsBanners,
+			Banner:        true,
+		})
+		if berr != nil {
+			return nil, berr
+		}
+		report.CheckedFiles += bannerRep.CheckedFiles
+		report.Findings = append(report.Findings, bannerRep.Findings...)
+		slices.SortFunc(report.Findings, func(a, b theme.AuditFinding) int {
+			if c := strings.Compare(a.Path, b.Path); c != 0 {
+				return c
+			}
+			if a.Line != b.Line {
+				if a.Line < b.Line {
+					return -1
+				}
+				return 1
+			}
+			return strings.Compare(a.Value, b.Value)
+		})
+	}
+	return report, nil
+}
+
 func auditCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *cli.Command {
 	return &cli.Command{
 		Name:      "audit",
-		Usage:     "Audit files or directories against the 23 canonical Fmind colors, CSS guardrails, and SVG XML rules.",
+		Usage:     "Audit files or directories against the canonical Fmind palette, CSS guardrails, and SVG banner rules.",
 		ArgsUsage: "[path...]",
 		Flags: []cli.Flag{
-			&cli.BoolFlag{Name: "banner", Usage: "Enforce canonical README SVG banner dimensions, transparent canvas, rounded card, and outlined text."},
+			&cli.StringSliceFlag{Name: "banner", Usage: "SVG banner path to lint for dimensions, frame, and palette (repeatable)."},
 			&cli.StringFlag{Name: "config", Usage: "Path to theme.yaml manifest."},
 			&cli.StringFlag{Name: "dir", Aliases: []string{"C"}, Usage: "Base directory for relative paths (defaults to config dir or CWD)."},
 			&cli.StringSliceFlag{Name: "ignore-hex", Usage: "Additional allowed #rrggbb hex color (repeatable)."},
@@ -585,36 +610,31 @@ func auditCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 		Action: func(_ context.Context, c *cli.Command) error {
 			asJSON := c.Bool("json")
 			*parsedJSON = asJSON
-			bannerMode := c.Bool("banner")
 			baseDir, cfg, err := resolveConfigAndBaseDir(c.String("dir"), c.String("config"))
 			if err != nil {
 				return withJSONError(err, asJSON)
 			}
 			cliPaths := c.Args().Slice()
+			cliBanners := c.StringSlice("banner")
 			paths := cliPaths
-			allowAbs := len(cliPaths) > 0
-			if len(paths) == 0 {
-				if bannerMode {
-					paths = cfg.Audit.Banners
-				} else {
-					paths = cfg.Audit.Paths
-				}
+			banners := cliBanners
+			allowAbsPaths := len(cliPaths) > 0
+			allowAbsBanners := len(cliBanners) > 0
+			if len(paths) == 0 && len(banners) == 0 {
+				paths = cfg.Audit.Paths
+				banners = cfg.Audit.Banners
 			}
-			if len(paths) == 0 {
+			if len(paths) == 0 && len(banners) == 0 {
 				return cliError{
 					code:     "usage_error",
 					exitCode: exitUsage,
 					msg:      "no audit paths provided",
-					hint:     "Pass file or directory paths, or configure audit.paths (or audit.banners) in theme.yaml.",
+					hint:     "Pass file paths, --banner <svg>, or configure audit.paths / audit.banners in theme.yaml.",
 					asJSON:   asJSON,
 				}
 			}
 			ignoreHex := append(slices.Clone(cfg.Audit.IgnoreHex), c.StringSlice("ignore-hex")...)
-			report, err := theme.Audit(baseDir, paths, theme.AuditOptions{
-				IgnoreHex:     ignoreHex,
-				AllowAbsolute: allowAbs,
-				Banner:        bannerMode,
-			})
+			report, err := runAuditTargets(baseDir, paths, allowAbsPaths, banners, allowAbsBanners, ignoreHex)
 			if err != nil {
 				return cliError{code: "runtime_error", exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
 			}
@@ -650,6 +670,84 @@ func auditCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 			return nil
 		},
 	}
+}
+
+func contrastCommand(stdout io.Writer, version string, parsedJSON *bool) *cli.Command {
+	return &cli.Command{
+		Name:      "contrast",
+		Usage:     "Compute WCAG 2.1 contrast ratio between two palette token names or #RRGGBB hex colors.",
+		ArgsUsage: "<fg> <bg>",
+		Flags: []cli.Flag{
+			&cli.Float64Flag{Name: "min", Usage: "Exit 1 when contrast ratio is below this threshold (e.g. 3, 4.5, 7)."},
+			&cli.BoolFlag{Name: "json", Usage: "Emit machine-readable JSON on stdout."},
+		},
+		Action: func(_ context.Context, c *cli.Command) error {
+			asJSON := c.Bool("json")
+			*parsedJSON = asJSON
+			if c.Args().Len() != 2 {
+				return cliError{
+					code:     "usage_error",
+					exitCode: exitUsage,
+					msg:      "contrast requires exactly two colors (<fg> <bg>)",
+					hint:     "Pass palette token names (e.g. primary canvas) or #RRGGBB hex colors.",
+					asJSON:   asJSON,
+				}
+			}
+			minRatio := c.Float64("min")
+			report, err := theme.EvaluateContrast(c.Args().Get(0), c.Args().Get(1), minRatio)
+			if err != nil {
+				return cliError{code: "usage_error", exitCode: exitUsage, msg: err.Error(), asJSON: asJSON}
+			}
+			if asJSON {
+				if err := writeJSON(stdout, struct {
+					Version string `json:"version"`
+					*theme.ContrastReport
+				}{
+					Version:        version,
+					ContrastReport: report,
+				}); err != nil {
+					return err
+				}
+				if !report.OK {
+					return cliError{exitCode: exitFail}
+				}
+				return nil
+			}
+			line := fmt.Sprintf("%.2f:1\t%s on %s\tAA-UI:%s AA:%s AAA:%s\n",
+				report.Ratio,
+				formatColorRef(report.FG),
+				formatColorRef(report.BG),
+				passFail(report.AAUI),
+				passFail(report.AA),
+				passFail(report.AAA),
+			)
+			if err := writeOut(stdout, line); err != nil {
+				return err
+			}
+			if !report.OK {
+				return cliError{
+					code:     "conflict",
+					exitCode: exitFail,
+					msg:      fmt.Sprintf("contrast %.2f:1 is below minimum %.2f:1", report.Ratio, minRatio),
+				}
+			}
+			return nil
+		},
+	}
+}
+
+func formatColorRef(ref theme.ColorRef) string {
+	if ref.Token != "" {
+		return fmt.Sprintf("%s (%s)", ref.Token, ref.Hex)
+	}
+	return ref.Hex
+}
+
+func passFail(ok bool) string {
+	if ok {
+		return "PASS"
+	}
+	return "FAIL"
 }
 
 func formatFinding(f theme.AuditFinding) string {

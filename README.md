@@ -4,7 +4,7 @@
 
 # fmind/theme
 
-[![CI](https://github.com/fmind/theme/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fmind/theme/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/fmind/theme)](https://github.com/fmind/theme/releases/latest) [![License: MIT](https://img.shields.io/badge/license-MIT-174EA6)](LICENSE)
+[![CI](https://github.com/fmind/theme/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fmind/theme/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/fmind/theme)](https://github.com/fmind/theme/releases/latest) [![Go Reference](https://pkg.go.dev/badge/github.com/fmind/theme/v17/palette.svg)](https://pkg.go.dev/github.com/fmind/theme/v17/palette) [![License: MIT](https://img.shields.io/badge/license-MIT-174EA6)](LICENSE)
 
 Light-only design system and native theme catalog for dev tools, sites, diagrams, and recordings.
 
@@ -12,10 +12,10 @@ Use [DESIGN.md](DESIGN.md), the static `theme` CLI, the zero-dep `palette` packa
 
 ## Features
 
+- **Static CLI**: Sync assets, verify drift, audit palettes and banners, check contrast, and export CSS.
 - **Single source**: [DESIGN.md](DESIGN.md) owns color roles, typography, layout, and contrast rules.
+- **Go palette API**: Import `palette` for canonical hex colors, ANSI slots, and WCAG contrast math.
 - **Native ports**: Zero-dependency configs for terminals, shells, editors, agents, and diagrams.
-- **Static CLI**: Sync assets, verify drift, audit palettes, lint banners, and export CSS.
-- **Go palette API**: Import `palette` for 23 hex colors, ANSI slots, and WCAG contrast math.
 
 | Code, shell, search and selection                    |
 | :--------------------------------------------------- |
@@ -40,18 +40,19 @@ Run `theme --help` for full commands, flags, and `theme.yaml` schema.
 ```bash
 theme sync --file tailwind=assets/fmind.css
 theme check --file vhs=.github/assets/theme.tape --banner .github/assets/banner.svg
-theme audit --banner .github/assets/banner.svg
+theme audit --banner .github/assets/banner.svg assets/styles.css
+theme contrast primary canvas --min 7
 theme export --format css --prefix ""
 ```
 
-### Palette
+## Palette
 
 ![Fmind colors and their roles](screenshots/palette.svg)
 
 Full token roles, contrast ratios, and component rules live in [DESIGN.md](DESIGN.md).
 
 <details>
-<summary>Full palette table (23 colors)</summary>
+<summary>Full palette table</summary>
 
 | Color         | Hex       | Syntax and text                     | Interface and backgrounds                          |
 | :------------ | :-------- | :---------------------------------- | :------------------------------------------------- |
@@ -81,12 +82,9 @@ Full token roles, contrast ratios, and component rules live in [DESIGN.md](DESIG
 
 </details>
 
-### Themes
+## Native port catalog
 
-All 24 native ports ship under `themes/` with zero runtime dependencies.
-
-<details>
-<summary>Native port catalog (24 tools)</summary>
+Zero-dependency native ports ship under `themes/`.
 
 | Tool            | Files                                                                                                                                             | Install summary                                                                       |
 | :-------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------ |
@@ -115,8 +113,6 @@ All 24 native ports ship under `themes/` with zero runtime dependencies.
 | Zellij          | [fmind.kdl](themes/zellij/fmind.kdl)                                                                                                              | Copy to `~/.config/zellij/themes/fmind.kdl` and set `theme "fmind"`                   |
 | Zensical        | [fmind.css](themes/zensical/fmind.css)                                                                                                            | Copy to `docs/stylesheets/fmind.css` and load via `extra_css` on the `default` scheme |
 
-</details>
-
 Brand masters, social banners, and wallpapers live under `artworks/`, `banners/`, and `wallpapers/`.
 
 ## Development
@@ -133,7 +129,7 @@ Brand masters, social banners, and wallpapers live under `artworks/`, `banners/`
 ## AI Agents
 
 - **Skill**: Install via `gh skill install fmind/theme theme` ([SKILL.md](skills/theme/SKILL.md)).
-- **Specs and API**: Read [claims/README.md](claims/README.md), [DESIGN.md](DESIGN.md), and `go doc ./palette`.
+- **Specs and API**: Read [claims/README.md](claims/README.md), [DESIGN.md](DESIGN.md), and `go doc github.com/fmind/theme/v17/palette`.
 - **Contributors**: Start with [AGENTS.md](AGENTS.md) and `.agents/skills/`.
 
 ## Security

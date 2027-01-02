@@ -8,7 +8,7 @@ license: MIT
 
 Use the static `theme` CLI ([fmind/theme](https://github.com/fmind/theme)) to sync embedded Fmind design assets into repositories, verify drift, audit palette compliance, and export CSS or Tailwind tokens.
 
-The canonical light-only 23-color palette, typography, spacing, and WCAG contrast rules live in `DESIGN.md` (`theme show design` or `~/.agents/DESIGN.md`).
+The canonical light-only palette, typography, spacing, and WCAG contrast rules live in `DESIGN.md` (`theme show design` or `~/.agents/DESIGN.md`).
 
 ## Workflow
 
@@ -26,14 +26,15 @@ theme sync --file mermaid=docs/mermaid
 theme check --file vhs=.github/assets/theme.tape --banner .github/assets/banner.svg
 ```
 
-### 2. Audit palette and CSS rules
+### 2. Audit palette, banners, and contrast
 
-- Run `theme audit` on CSS, SVG, HTML, and VHS tape files to reject off-palette hex colors and banned CSS patterns, adding `--banner` (or `audit.banners:` in `theme.yaml`) to enforce canonical README banner SVGs.
+- Run `theme audit` on CSS, SVG, HTML, and VHS tape files to reject off-palette hex colors and banned CSS patterns, adding `--banner <svg>` (or `audit.banners:` in `theme.yaml`) to enforce canonical README banner SVGs.
+- Run `theme contrast <fg> <bg>` with canonical token names or `#RRGGBB` hex values (and optional `--min 4.5`) to verify WCAG 2.1 contrast directly in the terminal.
 - Exempt an intentional third-party brand color on a single line with a `theme:ignore` comment rather than disabling audits.
 
 ```bash
-theme audit .github/assets/banner.svg assets/styles.css
-theme audit --banner .github/assets/banner.svg
+theme audit --banner .github/assets/banner.svg assets/styles.css
+theme contrast primary canvas --min 7
 ```
 
 ### 3. Export tokens or use Go palette directly
@@ -50,4 +51,4 @@ theme export --format tailwind -o assets/fmind.css
 
 - **Light-only palette**: Never invent new hex codes or dark-mode overrides outside `DESIGN.md` without explicit approval.
 - **No hand-edited synced outputs**: Regenerate synced theme files via `theme sync` (or `mise run sync` when wrapped) instead of patching generated files in place.
-- **Read CLI help for exact flags**: Run `theme --help` or `theme <cmd> --help` instead of guessing flags, and check `theme list --json` for exact embedded paths and SHA-256 digests.
+- **Read CLI help for exact flags**: Run `theme --help` or `theme <cmd> --help` instead of guessing flags, and check `theme list --json` for exact embedded paths, short aliases, and SHA-256 digests.
