@@ -20,7 +20,7 @@ The design is light only. Terminal and editor themes in this repository apply th
 
 ## Colors
 
-The palette is the 15 Google News colors plus eight custom shades (white, off-white, hairline gray, dark gray, pale blue, dark orange, purple and teal). Each hue has three jobs: dark shades carry text, bright shades mark active states and accents, and pale shades provide surfaces.
+The palette is the 15 Google News colors plus eight custom shades (`canvas`, `surface`, `hairline`, `muted`, `wash`, `warning`, `type`, `information`). Each hue has three jobs: dark shades carry text, bright shades mark active states and accents, and pale shades provide surfaces.
 
 ```yaml
 colors:
@@ -49,16 +49,33 @@ colors:
   information: "#00636D"
 ```
 
-- **Neutrals (`canvas`, `surface`, `panel`):** pure white main background and label text on dark fills, off-white alternating web bands and borderless bento cards, and light gray panels, code blocks and neutral groups.
-- **Lines (`hairline`, `separator`, `muted`):** hairline gray for quiet web card borders and FAQ dividers (never text or form outlines), gray for diagram and terminal separators (never small text or form borders), and dark gray for secondary text, comments and essential interactive form control borders.
-- **Ink (`foreground`):** charcoal for body text, variables, punctuation and dark labels on bright fills.
-- **Brand blues (`primary`, `focus`, `wash`, `selection`):** dark blue for headings, links, keywords, calls and the logo frame (the single brand accent), medium blue for cursors, active controls and focus rings on white or light surfaces, pale blue for hero stages, tonal secondary buttons and closing CTA bands, and light blue for selections and primary containers.
-- **Error (`error`, `error-accent`, `error-surface`):** dark red for error text, medium red for markers and underlines, light red for removed or failed regions.
-- **Warning (`warning`, `warning-accent`, `highlight`, `warning-surface`):** dark orange for warning text, numbers and constants, orange for warning accents, yellow for active tabs and current matches, light yellow for caution regions and ordinary matches.
-- **Success (`success`, `success-accent`, `success-surface`):** dark green for strings, success text and additions, medium green for success markers and mode labels, light green for added regions and actor nodes.
-- **Secondary semantics (`type`, `information`):** purple for types, builtins and hints, and teal for informational text and diagnostics.
+| Token             | Role                                                                                |
+| :---------------- | :---------------------------------------------------------------------------------- |
+| `canvas`          | Main background and label text on dark fills                                        |
+| `surface`         | Alternating web bands and borderless bento cards                                    |
+| `panel`           | Panels, code blocks, chips and neutral groups                                       |
+| `hairline`        | Quiet web card borders and FAQ dividers (never text or form outlines)               |
+| `separator`       | Diagram and terminal separators, chart gridlines (never small text or form borders) |
+| `muted`           | Secondary text, comments, chart axes and essential form control borders             |
+| `foreground`      | Body text, variables, punctuation and dark labels on bright fills                   |
+| `primary`         | Single brand accent: headings, links, keywords, calls, flows and logo frame         |
+| `focus`           | Cursors, active controls and focus rings on light surfaces (never text)             |
+| `wash`            | Hero stages, tonal secondary buttons and closing CTA bands                          |
+| `selection`       | Selections and primary diagram containers                                           |
+| `error`           | Error text and destructive actions                                                  |
+| `error-accent`    | Cut markers and error underlines (never text)                                       |
+| `error-surface`   | Removed or failed regions                                                           |
+| `warning`         | Warning text, numbers and constants                                                 |
+| `warning-accent`  | Warning markers and accents                                                         |
+| `highlight`       | Active tabs and current search matches                                              |
+| `warning-surface` | Caution regions and ordinary matches                                                |
+| `success`         | Strings, success text and additions                                                 |
+| `success-accent`  | Success markers and mode labels                                                     |
+| `success-surface` | Added regions and actor nodes                                                       |
+| `type`            | Types, builtins and hints                                                           |
+| `information`     | Informational text and diagnostics                                                  |
 
-Keep text at 4.5:1 contrast or higher on its actual surface, and essential controls at 3:1. Because `focus` drops below 3:1 on `selection` (2.74:1), use `primary` for focus outlines on selected rows. Because `warning-accent` and `success-accent` drop below 3:1 on `surface` and `panel`, pair accent status dots with a text label or dark-shade stroke on tinted backgrounds.
+Keep text at 4.5:1 contrast or higher on its actual surface, essential controls at 3:1, and choose `foreground` or `canvas` label text on filled shapes by measured contrast. Because `focus` drops below 3:1 on `selection` (2.74:1), use `primary` for focus outlines on selected rows. Because `warning-accent` and `success-accent` drop below 3:1 on `surface` and `panel`, pair accent status dots with a text label or dark-shade stroke on tinted backgrounds.
 
 ## Typography
 
@@ -122,7 +139,7 @@ typography:
 
 Use regular (`400`) for body text and code, medium (`500`) for headlines, navigation, labels and buttons, and bold (`700`) sparingly for short brand anchors or key metrics. Use real bold and italic faces only and never synthesize weight or slant.
 
-Headlines are medium charcoal or dark blue with tight leading and `text-wrap: balance`. Body prose stays within 45–70ch in regular charcoal with relaxed leading. Bundle the static TTF or WOFF2 faces with their OFL notices in standalone deliverables and verify they load before export: [Google Sans](https://github.com/googlefonts/googlesans) and [Google Sans Code](https://github.com/googlefonts/googlesans-code).
+Headlines use medium `foreground` or `primary` with tight leading and `text-wrap: balance`. Body prose stays within 45–70ch in regular `foreground` with relaxed leading. Bundle the static TTF or WOFF2 faces with their OFL notices in standalone deliverables and verify they load before export: [Google Sans](https://github.com/googlefonts/googlesans) and [Google Sans Code](https://github.com/googlefonts/googlesans-code).
 
 ## Layout
 
@@ -153,9 +170,9 @@ Applications follow Google's canonical layouts and progressive disclosure instea
 
 ## Elevation & Depth
 
-Flat for terminals, diagrams and resting cards. Hierarchy comes from tonal layers (`canvas`, `surface`, `panel`, `wash`), hairline strokes and typography rather than heavy shadows or gradients.
+Flat for terminals, diagrams and resting cards. Hierarchy comes from tonal layers (`canvas`, `surface`, `panel`, `wash`), `hairline` strokes and typography rather than heavy shadows or gradients.
 
-Permit whisper-soft charcoal elevation strictly on scrolled sticky headers (`0 1px 3px rgb(32 33 36 / 12%)`) and floating web product showcases or popovers (`0 1px 3px rgb(32 33 36 / 12%), 0 8px 24px rgb(32 33 36 / 8%)`). Separate related groups with whitespace or a single 1px divider rather than nesting bordered cards inside cards.
+Permit `subtle` elevation strictly on scrolled sticky headers and `float` on floating web product showcases or popovers. Separate related groups with whitespace or a single 1px divider rather than nesting bordered cards inside cards.
 
 ```yaml
 shadows:
@@ -165,7 +182,7 @@ shadows:
 
 ## Shapes
 
-Softly rounded rectangles: 8px for small controls, 12px for code blocks and tiles, 16px for cards and illustration frames, 24px for marketing feature cards and showcase frames, and pills for buttons and badges. Lines are solid for flows and dashed for anything outside the boundary being described.
+Softly rounded rectangles: 8px (`md`) for small controls and chips, 12px (`lg`) for code blocks and tiles, 16px (`xl`) for cards and illustration frames, 24px (`2xl`) for marketing feature cards and showcase frames, and pills (`full`) for buttons and badges. Lines are solid for flows and dashed for anything outside the boundary being described.
 
 ```yaml
 rounded:
@@ -178,7 +195,7 @@ rounded:
 
 ## Motion & Micro-interaction
 
-Motion is quick, understated and strictly functional. Small state changes settle in 150ms, entering surfaces decelerate over 250ms, and exiting surfaces accelerate away in 150ms.
+Motion is quick, understated and strictly functional. Animate only compositor-friendly or paint-only properties (`transform`, `opacity`, `color`, `background-color`, `border-color`). Nothing loops, nothing moves purely for decoration, and every transition honors `prefers-reduced-motion: reduce`.
 
 ```yaml
 motion:
@@ -196,8 +213,6 @@ motion:
     timingFunction: cubic-bezier(0.3, 0, 1, 1)
 ```
 
-Animate only compositor-friendly or paint-only properties (`transform`, `opacity`, `color`, `background-color`, `border-color`). Nothing loops and nothing moves purely for decoration. Always honor `prefers-reduced-motion: reduce`.
-
 ## Voice & Content Strategy
 
 - **Tone of voice:** calm, exact and peer-to-peer. Avoid exclamation marks, marketing hype and conversational filler.
@@ -208,27 +223,23 @@ Animate only compositor-friendly or paint-only properties (`transform`, `opacity
 
 ## Components
 
-Application components keep interaction direct, predictable and low-noise:
+### Web UI
 
-- **Buttons and actions:** limit each view to one primary button pill (`button-primary`) for the main action. Subordinate secondary actions with a tonal secondary pill (`button-secondary`, shifting to `button-secondary-hover` on hover), a quiet outlined pill (`button-outlined` with a `1px hairline` stroke), or plain text links. Reserve `button-danger` for irreversible destructive actions. Never place competing primary buttons side by side or synthesize hover colors with `filter: brightness()`.
-- **Focus and disabled states:** apply a `2px solid focus` outline with `2px` offset on `:focus-visible` (switching to `primary` on `selection`), and mark disabled controls at `0.5` opacity with `cursor: not-allowed`.
-- **Inputs and forms:** input fields sit on `canvas` with a `1px muted` control border (reserved for interactive inputs, never marketing cards), `8px` radius and a `2px focus` ring. Pair every field with a visible label, prefill sensible defaults so the form works immediately, and validate inline (`underline-error` and dark red helper text) rather than with popups.
-- **Cards, lists and chips:** card containers group related content with `16px` radius and `16–24px` padding (`24px` radius for marketing feature cards on `surface`), and chips hold compact filters or attributes on `panel`. Separate list rows with whitespace or a `1px` divider.
-- **Inline states and alerts:** render empty, loading, error and result feedback in place using `alert-error`, `alert-warning` or `alert-success`. Reserve modal dialogs (`<dialog>`) strictly for destructive confirmations.
+- **Buttons and actions:** limit each view to one `button-primary` pill for the main action. Subordinate secondary actions with `button-secondary` (`button-secondary-hover` on hover), `button-outlined` (1px `hairline` stroke), or plain text links, and reserve `button-danger` for irreversible destructive actions. Never place competing primary buttons side by side or synthesize hover colors with `filter: brightness()`.
+- **Focus and disabled states:** apply a 2px solid `focus` outline with 2px offset on `:focus-visible` (switching to `primary` on `selection`), and mark disabled controls at `0.5` opacity with `cursor: not-allowed`.
+- **Inputs and forms:** `input` fields sit on `canvas` with a 1px `muted` control border (reserved for interactive inputs, never marketing cards), `rounded.md` radius and a 2px `focus` ring. Pair every field with a visible label, prefill sensible defaults and validate inline (`error-accent` underline and `error` helper text) rather than with popups.
+- **Cards, lists and chips:** `card` containers use `rounded.xl` and 16–24px padding (`card-surface` uses `rounded.2xl` on `surface` for marketing feature cards), and `chip` holds compact filters or attributes on `panel`. Separate list rows with whitespace or a 1px `hairline` or `separator` divider.
+- **Inline states and alerts:** render feedback in place using `alert-error`, `alert-warning` or `alert-success`. Reserve modal dialogs (`<dialog>`) strictly for destructive confirmations.
 
-Diagram components carry fixed meanings. Reinforce each with a label, shape or line style rather than color alone.
+### Diagrams and charts
 
-- **diagram-group:** a labeled boundary holding other shapes (platform, layer, zone), with a gray stroke and the quietest fill.
-- **diagram-container:** a major building block the text names, with a dark blue 2px stroke.
-- **diagram-component:** a leaf part inside a container, with a gray stroke, neutral on purpose.
-- **diagram-actor:** a human or calling system where the flow enters, with a dark green 2px stroke.
-- **diagram-external:** something outside the described boundary, with a gray dashed stroke. A rejected alternative is an external whose label says so.
-- **diagram-step:** one numbered stage of a sequence, with a dark orange stroke.
-- **diagram-terminal:** where a flow starts or stops, as a solid charcoal box with its label inside.
+- **Nodes:** reinforce each `diagram-*` role with a label, shape or stroke rather than color alone: `diagram-group` (labeled boundary with `separator` stroke), `diagram-container` (named building block with 2px `primary` stroke), `diagram-component` (neutral leaf inside a container with `separator` stroke), `diagram-actor` (calling human or system with 2px `success` stroke), `diagram-external` (outside boundary or labeled rejected alternative with dashed `separator` stroke), `diagram-step` (numbered stage with `warning` stroke) and `diagram-terminal` (start or stop box in `foreground`).
+- **Flows and charts:** draw flows and arrows in `primary`. Order categorical chart series `primary`, `information`, `warning`, `type`, `success`, `error` so neutral hues precede `success` and `error`; past six series, group or facet instead of adding colors. Label series directly or vary dash and marker, using `muted` for axes and tick labels and `separator` for gridlines.
 
-Charts order categorical series dark blue, teal, dark orange, purple, dark green, dark red: neutral hues come first, so green and red keep their success and error meaning. Past six series, group or facet instead of adding colors. Label series directly or vary dash and marker so color is never the only cue. Axes and tick labels are dark gray and gridlines gray.
+### Editor and terminal
 
-Flows and arrows use dark blue. Inline code uses dark blue, and code blocks sit on light gray. Status badges put white text on the dark shade of their role. Medium blue and medium red never carry text: they mark cursors, focus and error underlines. Current matches and active tabs use yellow, ordinary matches light yellow, and diffs the pale surface of their role.
+- **Code and highlights:** inline code uses `primary` (`code-inline`) and code blocks sit on `panel` (`code-block`). Highlight selections with `selection`, ordinary matches with `warning-surface`, current matches and active tabs with `highlight`, added diffs with `success-surface` and removed diffs with `error-surface`.
+- **Markers and badges:** use `focus` for cursors (2px), `error-accent` for error underlines (2px), `warning-accent` for warning markers (8px) and `success-accent` with `foreground` text for mode labels (`label-mode`). Status badges (`badge-*`) place `canvas` text on the dark shade of their semantic role.
 
 ```yaml
 components:
@@ -302,21 +313,6 @@ components:
   selection:
     backgroundColor: "{colors.selection}"
     textColor: "{colors.foreground}"
-  cursor:
-    backgroundColor: "{colors.focus}"
-    width: 2px
-  divider:
-    backgroundColor: "{colors.separator}"
-    height: 1px
-  divider-hairline:
-    backgroundColor: "{colors.hairline}"
-    height: 1px
-  underline-error:
-    backgroundColor: "{colors.error-accent}"
-    height: 2px
-  marker-warning:
-    backgroundColor: "{colors.warning-accent}"
-    size: 8px
   label-mode:
     backgroundColor: "{colors.success-accent}"
     textColor: "{colors.foreground}"
@@ -378,17 +374,9 @@ components:
 
 ## Do's and Don'ts
 
-- Do give each view one focal point and one primary action, revealing secondary controls progressively.
-- Do handle empty, loading, error and result states inline with plain-language recovery.
-- Do use dark shades for text and bright shades only for fills, markers and accents.
-- Do keep text at 4.5:1 contrast or more on its actual surface, essential controls at 3:1, and interactive targets at least 44px on mobile (24px minimum everywhere).
-- Do choose charcoal or white label text on filled shapes by measured contrast.
-- Do honor `prefers-reduced-motion: reduce` and keep transitions brief and functional.
 - Do keep editable sources (D2, Mermaid, SVG, Typst, VHS tapes) beside every export.
 - Do copy approved artwork (logo, banners, wallpapers) unchanged instead of recoloring it.
 - Don't add unrequested application chrome (navigation bars, sidebars, tabs, KPI ribbons, settings drawers, fake user menus or toast spam).
-- Don't nest bordered cards inside cards or place multiple primary buttons in the same view.
-- Don't use heavy drop shadows, neon, dark backgrounds, uniform all-bold headings, off-palette `filter: brightness()` hovers or generic AI imagery.
+- Don't use neon, dark backgrounds, uniform all-bold headings or generic AI imagery.
 - Don't put readable technical labels or data in generated imagery.
-- Don't add colors outside this palette. Extend a semantic role here first.
-- Don't apply this design to customer work.
+- Don't add colors outside this palette: extend a semantic role here first.
