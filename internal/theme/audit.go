@@ -21,9 +21,11 @@ import (
 
 // AuditOptions customizes palette auditing.
 type AuditOptions struct {
-	IgnoreHex     []string
-	AllowAbsolute bool
-	Banner        bool
+	IgnoreHex           []string
+	AllowAbsolute       bool
+	Banner              bool
+	Banners             []string
+	AllowAbsoluteBanner bool
 }
 
 // AuditFinding reports one palette, CSS guardrail, or XML validation failure.
@@ -44,6 +46,7 @@ type auditTarget struct {
 	displayPath string
 	rootDir     string
 	relPath     string
+	banner      bool
 }
 
 var (
@@ -113,11 +116,11 @@ func Audit(baseDir string, paths []string, opts AuditOptions) (*AuditReport, err
 		}
 		colors[low] = true
 	}
-	if len(paths) == 0 {
+	if len(paths) == 0 && len(opts.Banners) == 0 {
 		return &AuditReport{Findings: []AuditFinding{}}, nil
 	}
 
-	targets, err := collectAuditTargets(baseDir, paths, opts.AllowAbsolute)
+	targets, err := collectAuditTargets(baseDir, paths, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -183,10 +186,10 @@ func Audit(baseDir string, paths []string, opts AuditOptions) (*AuditReport, err
 				})
 				continue
 			}
-			if opts.Banner {
+			if target.banner {
 				report.Findings = append(report.Findings, AuditBannerSVG(target.displayPath, data)...)
 			}
-		} else if opts.Banner {
+		} else if target.banner {
 			report.Findings = append(report.Findings, AuditFinding{
 				Path:   target.displayPath,
 				Value:  path.Ext(target.relPath),
@@ -211,8 +214,16 @@ func Audit(baseDir string, paths []string, opts AuditOptions) (*AuditReport, err
 	return report, nil
 }
 
-func collectAuditTargets(baseDir string, paths []string, allowAbsolute bool) ([]auditTarget, error) {
-	seen := make(map[string]bool)
+func canonicalAuditKey(rootDir, relPath string) string {
+	full := filepath.Join(rootDir, filepath.FromSlash(relPath))
+	if resolved, err := filepath.EvalSymlinks(full); err == nil {
+		return resolved
+	}
+	return full
+}
+
+func collectAuditTargets(baseDir string, paths []string, opts AuditOptions) ([]auditTarget, error) {
+	indexByKey := make(map[string]int)
 	var targets []auditTarget
 
 	var baseRoot *os.Root
@@ -223,49 +234,105 @@ func collectAuditTargets(baseDir string, paths []string, allowAbsolute bool) ([]
 	}()
 
 	addTarget := func(t auditTarget) {
-		key := filepath.Join(t.rootDir, filepath.FromSlash(t.relPath))
-		if seen[key] {
+		key := canonicalAuditKey(t.rootDir, t.relPath)
+		if idx, ok := indexByKey[key]; ok {
+			if t.banner {
+				targets[idx].banner = true
+			}
 			return
 		}
-		seen[key] = true
+		indexByKey[key] = len(targets)
 		targets = append(targets, t)
 	}
 
-	for _, raw := range paths {
-		if strings.TrimSpace(raw) == "" || strings.ContainsRune(raw, 0) {
-			return nil, fmt.Errorf("invalid audit path %q", raw)
-		}
-		if filepath.IsAbs(raw) || strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, `\`) {
-			if !allowAbsolute {
-				return nil, fmt.Errorf("audit path %q must be relative", raw)
+	collectGroup := func(groupPaths []string, allowAbsolute, asBanner bool) error {
+		for _, raw := range groupPaths {
+			if strings.TrimSpace(raw) == "" || strings.ContainsRune(raw, 0) {
+				return fmt.Errorf("invalid audit path %q", raw)
 			}
-			abs := filepath.Clean(raw)
-			resolved, err := filepath.EvalSymlinks(abs)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", abs, err)
+			if filepath.IsAbs(raw) || strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, `\`) {
+				if !allowAbsolute {
+					return fmt.Errorf("audit path %q must be relative", raw)
+				}
+				abs := filepath.Clean(raw)
+				resolved, err := filepath.EvalSymlinks(abs)
+				if err != nil {
+					return fmt.Errorf("%s: %w", abs, err)
+				}
+				info, err := os.Stat(resolved)
+				if err != nil {
+					return fmt.Errorf("%s: %w", abs, err)
+				}
+				if !info.IsDir() {
+					addTarget(auditTarget{
+						displayPath: abs,
+						rootDir:     filepath.Dir(resolved),
+						relPath:     filepath.Base(resolved),
+						banner:      asBanner,
+					})
+					continue
+				}
+				dirRoot, err := os.OpenRoot(resolved)
+				if err != nil {
+					return err
+				}
+				err = fs.WalkDir(dirRoot.FS(), ".", func(p string, d fs.DirEntry, walkErr error) error {
+					if walkErr != nil {
+						return walkErr
+					}
+					if d.IsDir() {
+						if p != "." && skippedDirs[d.Name()] {
+							return fs.SkipDir
+						}
+						return nil
+					}
+					if !d.Type().IsRegular() || !auditableExts[strings.ToLower(path.Ext(p))] {
+						return nil
+					}
+					addTarget(auditTarget{
+						displayPath: filepath.Join(abs, filepath.FromSlash(p)),
+						rootDir:     resolved,
+						relPath:     p,
+						banner:      asBanner,
+					})
+					return nil
+				})
+				_ = dirRoot.Close()
+				if err != nil {
+					return err
+				}
+				continue
 			}
-			info, err := os.Stat(resolved)
+
+			cleaned, err := cleanRelativeAuditPath(raw)
 			if err != nil {
-				return nil, fmt.Errorf("%s: %w", abs, err)
+				return err
+			}
+			if baseRoot == nil {
+				baseRoot, err = os.OpenRoot(baseDir)
+				if err != nil {
+					return err
+				}
+			}
+			info, err := baseRoot.Stat(cleaned)
+			if err != nil {
+				return fmt.Errorf("%s: %w", cleaned, err)
 			}
 			if !info.IsDir() {
 				addTarget(auditTarget{
-					displayPath: abs,
-					rootDir:     filepath.Dir(resolved),
-					relPath:     filepath.Base(resolved),
+					displayPath: cleaned,
+					rootDir:     baseDir,
+					relPath:     cleaned,
+					banner:      asBanner,
 				})
 				continue
 			}
-			dirRoot, err := os.OpenRoot(resolved)
-			if err != nil {
-				return nil, err
-			}
-			err = fs.WalkDir(dirRoot.FS(), ".", func(p string, d fs.DirEntry, walkErr error) error {
+			err = fs.WalkDir(baseRoot.FS(), cleaned, func(p string, d fs.DirEntry, walkErr error) error {
 				if walkErr != nil {
 					return walkErr
 				}
 				if d.IsDir() {
-					if p != "." && skippedDirs[d.Name()] {
+					if p != cleaned && skippedDirs[d.Name()] {
 						return fs.SkipDir
 					}
 					return nil
@@ -274,64 +341,25 @@ func collectAuditTargets(baseDir string, paths []string, allowAbsolute bool) ([]
 					return nil
 				}
 				addTarget(auditTarget{
-					displayPath: filepath.Join(abs, filepath.FromSlash(p)),
-					rootDir:     resolved,
+					displayPath: p,
+					rootDir:     baseDir,
 					relPath:     p,
+					banner:      asBanner,
 				})
 				return nil
 			})
-			_ = dirRoot.Close()
 			if err != nil {
-				return nil, err
+				return err
 			}
-			continue
 		}
+		return nil
+	}
 
-		cleaned, err := cleanRelativeAuditPath(raw)
-		if err != nil {
-			return nil, err
-		}
-		if baseRoot == nil {
-			baseRoot, err = os.OpenRoot(baseDir)
-			if err != nil {
-				return nil, err
-			}
-		}
-		info, err := baseRoot.Stat(cleaned)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", cleaned, err)
-		}
-		if !info.IsDir() {
-			addTarget(auditTarget{
-				displayPath: cleaned,
-				rootDir:     baseDir,
-				relPath:     cleaned,
-			})
-			continue
-		}
-		err = fs.WalkDir(baseRoot.FS(), cleaned, func(p string, d fs.DirEntry, walkErr error) error {
-			if walkErr != nil {
-				return walkErr
-			}
-			if d.IsDir() {
-				if p != cleaned && skippedDirs[d.Name()] {
-					return fs.SkipDir
-				}
-				return nil
-			}
-			if !d.Type().IsRegular() || !auditableExts[strings.ToLower(path.Ext(p))] {
-				return nil
-			}
-			addTarget(auditTarget{
-				displayPath: p,
-				rootDir:     baseDir,
-				relPath:     p,
-			})
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
+	if err := collectGroup(paths, opts.AllowAbsolute, opts.Banner); err != nil {
+		return nil, err
+	}
+	if err := collectGroup(opts.Banners, opts.AllowAbsoluteBanner, true); err != nil {
+		return nil, err
 	}
 
 	return targets, nil

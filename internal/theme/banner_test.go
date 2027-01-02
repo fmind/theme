@@ -92,3 +92,49 @@ func TestAuditBannerModeRejectsNonSVG(t *testing.T) {
 		t.Fatalf("expected non-SVG finding in banner mode, got %+v", rep.Findings)
 	}
 }
+
+func TestAuditDeduplicatesOverlappingBannerAndPath(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	badBanner := strings.ReplaceAll(validBannerSVG, `fill="#174EA6"`, `fill="#123456"`)
+	bannerPath := filepath.Join(dir, "banner.svg")
+	if err := os.WriteFile(bannerPath, []byte(badBanner), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ok.css"), []byte("body { color: #202124; }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Relative directory walk plus overlapping relative banner path must check each file once.
+	rep, err := theme.Audit(dir, []string{"."}, theme.AuditOptions{
+		Banners: []string{"banner.svg"},
+	})
+	if err != nil {
+		t.Fatalf("Audit overlapping relative banner failed: %v", err)
+	}
+	if rep.CheckedFiles != 2 {
+		t.Fatalf("CheckedFiles = %d, want 2 (findings=%+v)", rep.CheckedFiles, rep.Findings)
+	}
+	if len(rep.Findings) != 1 || rep.Findings[0].Value != "#123456" {
+		t.Fatalf("expected exactly one #123456 finding without duplication, got %+v", rep.Findings)
+	}
+
+	// Relative directory walk plus overlapping absolute banner path must also deduplicate and run banner rules.
+	badDimBanner := strings.ReplaceAll(badBanner, `rx="48"`, `rx="12"`)
+	if err := os.WriteFile(bannerPath, []byte(badDimBanner), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	repAbs, err := theme.Audit(dir, []string{"."}, theme.AuditOptions{
+		Banners:             []string{bannerPath},
+		AllowAbsoluteBanner: true,
+	})
+	if err != nil {
+		t.Fatalf("Audit overlapping absolute banner failed: %v", err)
+	}
+	if repAbs.CheckedFiles != 2 {
+		t.Fatalf("abs CheckedFiles = %d, want 2 (findings=%+v)", repAbs.CheckedFiles, repAbs.Findings)
+	}
+	if len(repAbs.Findings) != 2 {
+		t.Fatalf("expected 1 card finding + 1 hex finding without duplication, got %+v", repAbs.Findings)
+	}
+}

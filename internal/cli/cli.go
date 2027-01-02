@@ -60,7 +60,7 @@ func Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	var unknownCmd string
 	var parsedJSON bool
 	cmd := buildRootCommand(stdin, stdout, stderr, version, &unknownCmd, &parsedJSON)
-	if len(args) >= 2 && !strings.HasPrefix(args[1], "-") && args[1] != "help" && args[1] != "completion" && cmd.Command(args[1]) == nil {
+	if len(args) >= 2 && !strings.HasPrefix(args[1], "-") && args[1] != "completion" && cmd.Command(args[1]) == nil {
 		wantsJSON := slices.Contains(args[2:], "--json")
 		return handleExit(ctx, cliError{
 			code:     "usage_error",
@@ -165,6 +165,7 @@ func buildRootCommand(stdin io.Reader, stdout, stderr io.Writer, version string,
 	return &cli.Command{
 		Name:                  "theme",
 		Usage:                 "Embed, sync, audit, and export Fmind design system assets.",
+		HideHelpCommand:       true,
 		HideVersion:           true,
 		Writer:                stdout,
 		ErrWriter:             stderr,
@@ -211,7 +212,7 @@ func buildRootCommand(stdin io.Reader, stdout, stderr io.Writer, version string,
 			}
 			return cli.ShowAppHelp(c)
 		},
-		Description: "Examples:\n  theme list --json\n  theme show design\n  theme sync --file tailwind=assets/fmind.css\n  theme sync --file mermaid=docs/mermaid\n  theme check --diff\n  theme audit --banner .github/assets/banner.svg\n  theme contrast primary canvas --min 7\n  theme export --format css --prefix \"\"\n\nExit codes:\n  0    Success\n  1    Operational error (drift, audit finding, lint failure, or I/O error)\n  2    CLI usage error (invalid flags, unknown command, or missing inputs)\n  130  Interrupted (SIGINT)\n  143  Terminated (SIGTERM)",
+		Description: "Examples:\n  theme list --json\n  theme show design\n  theme sync --file tailwind=assets/fmind.css\n  theme sync --file mermaid=docs/mermaid\n  theme check --diff\n  theme audit --banner .github/assets/banner.svg\n  theme contrast primary canvas --min 7\n  theme export --format css --prefix \"\"\n\nConfig (theme.yaml):\n  sync:\n    - from: tailwind            # embedded path, alias, or directory\n      to: assets/fmind.css      # relative destination path\n  audit:\n    paths: [assets/styles.css]  # relative files or directories\n    banners: [.github/assets/banner.svg]\n    ignore_hex: [\"#000000\"]\n\nExit codes:\n  0    Success\n  1    Operational error (drift, audit finding, lint failure, or I/O error)\n  2    CLI usage error (invalid flags, unknown command, or missing inputs)\n  130  Interrupted (SIGINT)\n  143  Terminated (SIGTERM)",
 		Commands: []*cli.Command{
 			listCommand(stdout, version, parsedJSON),
 			showCommand(stdout),
@@ -505,7 +506,12 @@ func checkCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 				}
 				return cliError{code: code, exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
 			}
-			auditRep, err := runAuditTargets(baseDir, auditPaths, len(cliAuditPaths) > 0, bannerPaths, len(cliBannerPaths) > 0, ignoreHex)
+			auditRep, err := theme.Audit(baseDir, auditPaths, theme.AuditOptions{
+				IgnoreHex:           ignoreHex,
+				AllowAbsolute:       len(cliAuditPaths) > 0,
+				Banners:             bannerPaths,
+				AllowAbsoluteBanner: len(cliBannerPaths) > 0,
+			})
 			if err != nil {
 				return cliError{code: "runtime_error", exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
 			}
@@ -560,41 +566,6 @@ func checkCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 	}
 }
 
-func runAuditTargets(baseDir string, paths []string, allowAbsPaths bool, banners []string, allowAbsBanners bool, ignoreHex []string) (*theme.AuditReport, error) {
-	report, err := theme.Audit(baseDir, paths, theme.AuditOptions{
-		IgnoreHex:     ignoreHex,
-		AllowAbsolute: allowAbsPaths,
-	})
-	if err != nil {
-		return nil, err
-	}
-	if len(banners) > 0 {
-		bannerRep, berr := theme.Audit(baseDir, banners, theme.AuditOptions{
-			IgnoreHex:     ignoreHex,
-			AllowAbsolute: allowAbsBanners,
-			Banner:        true,
-		})
-		if berr != nil {
-			return nil, berr
-		}
-		report.CheckedFiles += bannerRep.CheckedFiles
-		report.Findings = append(report.Findings, bannerRep.Findings...)
-		slices.SortFunc(report.Findings, func(a, b theme.AuditFinding) int {
-			if c := strings.Compare(a.Path, b.Path); c != 0 {
-				return c
-			}
-			if a.Line != b.Line {
-				if a.Line < b.Line {
-					return -1
-				}
-				return 1
-			}
-			return strings.Compare(a.Value, b.Value)
-		})
-	}
-	return report, nil
-}
-
 func auditCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *cli.Command {
 	return &cli.Command{
 		Name:      "audit",
@@ -634,7 +605,12 @@ func auditCommand(stdout, stderr io.Writer, version string, parsedJSON *bool) *c
 				}
 			}
 			ignoreHex := append(slices.Clone(cfg.Audit.IgnoreHex), c.StringSlice("ignore-hex")...)
-			report, err := runAuditTargets(baseDir, paths, allowAbsPaths, banners, allowAbsBanners, ignoreHex)
+			report, err := theme.Audit(baseDir, paths, theme.AuditOptions{
+				IgnoreHex:           ignoreHex,
+				AllowAbsolute:       allowAbsPaths,
+				Banners:             banners,
+				AllowAbsoluteBanner: allowAbsBanners,
+			})
 			if err != nil {
 				return cliError{code: "runtime_error", exitCode: exitFail, msg: err.Error(), asJSON: asJSON}
 			}

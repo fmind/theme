@@ -16,13 +16,31 @@ import (
 func TestCLISubcommands(t *testing.T) {
 	t.Parallel()
 
-	// Root help hides internal generate command; version and unknown command checks.
+	// Root help hides internal generate and help commands, documents theme.yaml, and supports -h.
 	var out, errBuf bytes.Buffer
 	if code := cli.Run(t.Context(), []string{"theme"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), "USAGE:") {
 		t.Fatalf("root help = (%d, %q, %q)", code, out.String(), errBuf.String())
 	}
 	if strings.Contains(out.String(), "generate") {
 		t.Fatalf("root help unexpectedly exposed internal generate command:\n%s", out.String())
+	}
+	if strings.Contains(out.String(), "help, h") {
+		t.Fatalf("root help unexpectedly exposed help/h subcommand:\n%s", out.String())
+	}
+	if !strings.Contains(out.String(), "Config (theme.yaml):") || !strings.Contains(out.String(), "ignore_hex:") {
+		t.Fatalf("root help missing theme.yaml schema:\n%s", out.String())
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "-h"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 0 || !strings.Contains(out.String(), "USAGE:") {
+		t.Fatalf("-h = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	for _, unknown := range []string{"h", "help"} {
+		out.Reset()
+		errBuf.Reset()
+		if code := cli.Run(t.Context(), []string{"theme", unknown}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 2 {
+			t.Fatalf("%s = %d, want 2", unknown, code)
+		}
 	}
 	out.Reset()
 	errBuf.Reset()
@@ -227,6 +245,18 @@ func TestCLISubcommands(t *testing.T) {
 	errBuf.Reset()
 	if code := cli.Run(t.Context(), []string{"theme", "audit", "--banner", badBanner, okCSS}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 || !strings.Contains(errBuf.String(), "outlined vector") || strings.Contains(errBuf.String(), "ok.css") {
 		t.Fatalf("audit mixed --banner and path = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	// Overlapping directory path and --banner counts each file once without duplicating findings.
+	out.Reset()
+	errBuf.Reset()
+	if code := cli.Run(t.Context(), []string{"theme", "audit", "--banner", badBanner, auditWork, "--json"}, strings.NewReader(""), &out, &errBuf, "17.0.0"); code != 1 {
+		t.Fatalf("audit overlapping dir and --banner = (%d, %q, %q)", code, out.String(), errBuf.String())
+	}
+	var overlapRep struct {
+		CheckedFiles int `json:"checked_files"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &overlapRep); err != nil || overlapRep.CheckedFiles != 3 {
+		t.Fatalf("overlapping audit checked_files = %+v (err=%v raw=%q), want 3", overlapRep, err, out.String())
 	}
 
 	// Contrast accepts token names and hex values, formats text and JSON, and enforces --min and usage errors.
