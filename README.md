@@ -12,10 +12,10 @@ Use [DESIGN.md](DESIGN.md), the static `theme` CLI, the zero-dep `palette` packa
 
 ## Features
 
-- **Static CLI**: Sync assets, verify drift, audit palettes and banners, check contrast, and export CSS.
 - **Single source**: [DESIGN.md](DESIGN.md) owns color roles, typography, layout, and contrast rules.
-- **Go palette API**: Import `palette` for canonical hex colors, ANSI slots, and WCAG contrast math.
 - **Native ports**: Zero-dependency configs for terminals, shells, editors, agents, and diagrams.
+- **Static CLI**: Sync assets, verify drift, audit palettes and banners, check contrast, and export CSS.
+- **Go palette API**: Import `palette` for canonical hex colors, ANSI slots, and WCAG contrast math.
 
 | Code, shell, search and selection                    |
 | :--------------------------------------------------- |

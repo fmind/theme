@@ -8,13 +8,13 @@ license: MIT
 
 Use the static `theme` CLI ([fmind/theme](https://github.com/fmind/theme)) to sync embedded Fmind design assets into repositories, verify drift, audit palette compliance, and export CSS or Tailwind tokens.
 
-The canonical light-only palette, typography, spacing, and WCAG contrast rules live in `DESIGN.md` (`theme show design` or `~/.agents/DESIGN.md`).
+The canonical light-only palette, typography, spacing, and WCAG contrast rules live in `DESIGN.md` (`theme show design`).
 
 ## Workflow
 
 ### 1. Sync and check repository assets
 
-- Prefer `theme sync` and `theme check` over copying `~/.agents/themes/` files by hand so every repo stays pinned to its locked `github:fmind/theme` version.
+- Prefer `theme sync` and `theme check` over copying theme files by hand so every repo stays pinned to its locked `github:fmind/theme` version.
 - Use short tool aliases for single-file ports (`css`, `design`, `logo`, `tailwind`, `typst`, `vhs`, `youtube-banner`, `zensical`) and directory aliases for multi-file ports (`antigravity`, `mermaid`, `nvim`).
 - Declare `sync:` and `audit:` rules in `theme.yaml` on multi-asset repositories so `mise run check` only runs `theme check`.
 

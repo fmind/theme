@@ -40,6 +40,5 @@ mise run format && mise run all
 
 ## Gotchas
 
-- **Downstream `fmind/dot` pins**: `fmind/dot` pins deployed paths by commit and SHA-256 in `.chezmoiexternal.toml.tmpl` and verifies inline blocks from `themes/ripgrep/fmind.ripgreprc` and `themes/starship/fmind.toml`, so confirm before removing, renaming, or changing formats.
 - **Breaking renames or removals**: Delete or move `themes/<app>/`, update `## Native port catalog` in [README.md](../../../README.md), run `git grep -n "themes/<app>"`, and call out the breaking change in the next GitHub Release.
 - **Never run `mise` with overridden `HOME`**: Resolve the tool binary with `mise which <tool>` first, then invoke the binary under `env -i HOME=<scratch>`.
